@@ -4,14 +4,12 @@
 # .github/workflows/contract-fixtures.yml after a full-history checkout.
 #
 # Needs:
-# - GH_TOKEN: the workflow's own token, with contents and pull-requests write,
-#   and actions write to start the checks. Pull request runs from that
-#   token's pushes wait for a person to approve them, so the job starts the
-#   required checks itself (workflow_dispatch of ci.yml and
-#   pr-verification.yml); they land on the branch's head commit, where the
-#   pull request's checks are read. Opening the pull request needs the
-#   repository setting "Allow GitHub Actions to create and approve pull
-#   requests" (Settings → Actions → General).
+# - GH_TOKEN: the token that pushes and opens the pull request (contents and
+#   pull-requests write), the same one the checkout pushes with: the
+#   contract-copy GitHub App's, or else the workflow's own.
+# - APP_TOKEN: "true" when GH_TOKEN is the App's. The workflow's own token's
+#   pull requests wait, unchecked, for a person to tap "Approve workflows to
+#   run" (contract-fixtures.yml says why), and the job says so.
 # - RUN_URL.
 # - COPIER: a copy of scripts/copy-contract-fixtures.sh outside the checkout.
 #   The job switches the checkout to the copy branch, and a branch someone
@@ -178,25 +176,7 @@ if [ "$own_only" = true ] && { [ "$created" = true ] || [ "$pushed" = true ]; };
   gh pr merge "$pr" --auto --squash || echo "::warning::Could not turn on auto-merge for #$pr."
 fi
 
-# The required checks on the branch head, each once, when the head is this
-# job's commit: a pull request run from this token's push waits for approval
-# and may never run, so only runs this job started count. (Someone else's
-# push starts its own checks.) CI, and PR verification for this pull request.
-head_sha="$(git rev-parse HEAD)"
-if [ "$(git log -1 --format='%cn <%ce>' HEAD)" != "$bot" ]; then
-  echo "Copy pull request: #$pr. Its head is someone else's commit, which started its own checks."
-  exit 0
-fi
-start_once() {
-  local workflow="$1" started
-  shift
-  started="$(gh run list --workflow "$workflow" --commit "$head_sha" --event workflow_dispatch --json conclusion \
-    --jq '[.[] | select(.conclusion != "cancelled")] | length')"
-  if [ "$started" = 0 ]; then
-    gh workflow run "$workflow" --ref "$branch" "$@"
-    echo "Started $workflow on $branch ($head_sha)."
-  fi
-}
-start_once ci.yml
-start_once pr-verification.yml -f pr="$pr"
 echo "Copy pull request: #$pr."
+if [ "${APP_TOKEN:-false}" != true ] && { [ "$created" = true ] || [ "$pushed" = true ]; }; then
+  echo "::notice::#$pr was pushed with the workflow's own token: its checks wait until a person taps \"Approve workflows to run\" on it. Set up the contract-copy GitHub App (contract-fixtures.yml) for copies that check and merge on their own."
+fi
