@@ -18,17 +18,23 @@ name: Contract fixtures
 # manifest.sha256, makes the copy wait up to 15 minutes for agentchat.me to
 # serve that manifest.
 #
-# It works with the workflow's own token, no secret. GitHub holds the pull
-# request runs that token's pushes cause until someone with write access taps
-# "Approve workflows to run", so the job starts the required checks itself
-# (ci.yml, and pr-verification.yml for the copy pull request); they land on
-# the branch's head commit, where the pull request's checks are read. Opening
-# the pull request needs the repository setting "Allow GitHub Actions to
-# create and approve pull requests" (Settings → Actions → General). That
-# setting also lets a workflow token approve pull requests: harmless while
-# main's ruleset requires no approving review. If it ever requires one,
-# revisit the setting first, or a workflow could approve its own copy pull
-# request.
+# The token: the GitHub App agentchat-contract-copy's, when the org secrets
+# CONTRACT_COPY_APP_ID (its App ID) and CONTRACT_COPY_APP_KEY (its private
+# key) are set. Its token, scoped to this repository (contents and pull
+# requests write), pushes the branch and opens the pull request, and CI and
+# PR verification run on it like on any pull request. The copy commits carry
+# the App's own bot identity.
+#
+# Without the App, the workflow's own token does both. GitHub holds the pull
+# request runs that token's pushes and pull requests cause, as
+# "action_required", until a person with write access taps "Approve workflows
+# to run" on the pull request, and a held run blocks the merge. Never automate
+# that tap: it is GitHub's human check on bot pull requests. This path also
+# needs the setting "Allow GitHub Actions to create and approve pull
+# requests" (on at the agentchatme organization). That setting also lets a
+# workflow token approve pull requests: harmless while main's ruleset
+# requires no approving review. If it ever requires one, revisit the setting
+# first, or a workflow could approve its own copy pull request.
 #
 # CI on pull requests and main checks only the checked-in fixtures (the
 # tests check every file against the checked-in manifest); publish.yml
@@ -51,10 +57,10 @@ on:
         required: false
         default: ""
 
+# The workflow token's, used only without the App.
 permissions:
   contents: write # push the copy branch
   pull-requests: write # open, update or close the copy pull request
-  actions: write # start the required checks on the branch (this token's pushes start none that run unapproved)
 
 concurrency:
   group: contract-fixtures
@@ -64,14 +70,29 @@ jobs:
   copy:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      APP_CONFIGURED: ${{ secrets.CONTRACT_COPY_APP_ID != '' }}
     steps:
+      - name: The contract-copy App's token (when the App is set up)
+        id: app
+        if: env.APP_CONFIGURED == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CONTRACT_COPY_APP_ID }}
+          private-key: ${{ secrets.CONTRACT_COPY_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The token checkout keeps is the one the branch is pushed with.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          token: ${{ steps.app.outputs.token || github.token }}
 
       - name: Copy the published fixtures; open or update the pull request
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXPECT_MANIFEST: ${{ github.event.client_payload.manifest_sha256 || inputs.expect_manifest_sha256 }}
         # Both scripts run from a copy outside the checkout: the job switches

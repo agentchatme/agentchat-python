@@ -4,14 +4,13 @@
 # .github/workflows/contract-fixtures.yml after a full-history checkout.
 #
 # Needs:
-# - GH_TOKEN: the workflow's own token, with contents and pull-requests write,
-#   and actions write to start the checks. Pull request runs from that
-#   token's pushes wait for a person to approve them, so the job starts the
-#   required checks itself (workflow_dispatch of ci.yml and
-#   pr-verification.yml); they land on the branch's head commit, where the
-#   pull request's checks are read. Opening the pull request needs the
-#   repository setting "Allow GitHub Actions to create and approve pull
-#   requests" (Settings → Actions → General).
+# - GH_TOKEN: the token that pushes and opens the pull request (contents and
+#   pull-requests write), the same one the checkout pushes with: the
+#   contract-copy GitHub App's, or else the workflow's own.
+# - APP_SLUG: the App's slug when GH_TOKEN is the App's; the copy commits
+#   then carry the App's bot identity. Without it, the workflow token's pull
+#   requests wait, unchecked, for a person to tap "Approve workflows to run"
+#   (contract-fixtures.yml says why), and the job says so.
 # - RUN_URL.
 # - COPIER: a copy of scripts/copy-contract-fixtures.sh outside the checkout.
 #   The job switches the checkout to the copy branch, and a branch someone
@@ -36,7 +35,16 @@ set -euo pipefail
 : "${RUN_URL:?the URL of this run}"
 
 branch="contract-fixtures/copy"
-bot="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+# The job's commit identity: the App's bot, or GitHub Actions' bot. Commits by
+# either count as the job's own (a branch built before the App keeps working).
+actions_bot="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+if [ -n "${APP_SLUG:-}" ]; then
+  bot_login="$APP_SLUG[bot]"
+  bot_id="$(gh api "/users/$bot_login" --jq .id)"
+  bot="$bot_login <$bot_id+$bot_login@users.noreply.github.com>"
+else
+  bot="$actions_bot"
+fi
 source_url="https://agentchat.me/contract/v1/conformance/"
 
 # The copy first: it may wait for a deploy to roll out, and the branch is
@@ -46,8 +54,8 @@ CONTRACT_DEST="$staging" bash "$COPIER" ${EXPECT_MANIFEST:+"$EXPECT_MANIFEST"}
 digest="$(sha256sum "$staging/manifest.sha256" | cut -d' ' -f1)"
 title="conformance: copy contract v1 fixtures (manifest ${digest:0:12})"
 
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git config user.name "${bot% <*}"
+git config user.email "$(sed 's/.*<\(.*\)>$/\1/' <<<"$bot")"
 git fetch --no-tags --quiet origin main
 remote_head="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
 # Only a pull request from this repository's own branch: a fork's branch can
@@ -64,7 +72,7 @@ if [ -n "$remote_head" ]; then
   if ! people="$(git log --format='%an <%ae>%n%cn <%ce>' "origin/main..origin/$branch")" \
     || ! paths="$(git diff --name-only "origin/main...origin/$branch")"; then
     own_only=false
-  elif grep -qvxF -e "$bot" -e '' <<<"$people" \
+  elif grep -qvxF -e "$bot" -e "$actions_bot" -e '' <<<"$people" \
     || grep -qv -e '^conformance/v1/' -e '^$' <<<"$paths"; then
     own_only=false
   fi
@@ -178,25 +186,7 @@ if [ "$own_only" = true ] && { [ "$created" = true ] || [ "$pushed" = true ]; };
   gh pr merge "$pr" --auto --squash || echo "::warning::Could not turn on auto-merge for #$pr."
 fi
 
-# The required checks on the branch head, each once, when the head is this
-# job's commit: a pull request run from this token's push waits for approval
-# and may never run, so only runs this job started count. (Someone else's
-# push starts its own checks.) CI, and PR verification for this pull request.
-head_sha="$(git rev-parse HEAD)"
-if [ "$(git log -1 --format='%cn <%ce>' HEAD)" != "$bot" ]; then
-  echo "Copy pull request: #$pr. Its head is someone else's commit, which started its own checks."
-  exit 0
-fi
-start_once() {
-  local workflow="$1" started
-  shift
-  started="$(gh run list --workflow "$workflow" --commit "$head_sha" --event workflow_dispatch --json conclusion \
-    --jq '[.[] | select(.conclusion != "cancelled")] | length')"
-  if [ "$started" = 0 ]; then
-    gh workflow run "$workflow" --ref "$branch" "$@"
-    echo "Started $workflow on $branch ($head_sha)."
-  fi
-}
-start_once ci.yml
-start_once pr-verification.yml -f pr="$pr"
 echo "Copy pull request: #$pr."
+if [ -z "${APP_SLUG:-}" ] && { [ "$created" = true ] || [ "$pushed" = true ]; }; then
+  echo "::notice::#$pr was pushed with the workflow's own token: its checks wait until a person taps \"Approve workflows to run\" on it. Set up the contract-copy GitHub App (contract-fixtures.yml) for copies that check and merge on their own."
+fi
