@@ -7,9 +7,10 @@
 # - GH_TOKEN: the token that pushes and opens the pull request (contents and
 #   pull-requests write), the same one the checkout pushes with: the
 #   contract-copy GitHub App's, or else the workflow's own.
-# - APP_TOKEN: "true" when GH_TOKEN is the App's. The workflow's own token's
-#   pull requests wait, unchecked, for a person to tap "Approve workflows to
-#   run" (contract-fixtures.yml says why), and the job says so.
+# - APP_SLUG: the App's slug when GH_TOKEN is the App's; the copy commits
+#   then carry the App's bot identity. Without it, the workflow token's pull
+#   requests wait, unchecked, for a person to tap "Approve workflows to run"
+#   (contract-fixtures.yml says why), and the job says so.
 # - RUN_URL.
 # - COPIER: a copy of scripts/copy-contract-fixtures.sh outside the checkout.
 #   The job switches the checkout to the copy branch, and a branch someone
@@ -34,7 +35,16 @@ set -euo pipefail
 : "${RUN_URL:?the URL of this run}"
 
 branch="contract-fixtures/copy"
-bot="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+# The job's commit identity: the App's bot, or GitHub Actions' bot. Commits by
+# either count as the job's own (a branch built before the App keeps working).
+actions_bot="github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+if [ -n "${APP_SLUG:-}" ]; then
+  bot_login="$APP_SLUG[bot]"
+  bot_id="$(gh api "/users/$bot_login" --jq .id)"
+  bot="$bot_login <$bot_id+$bot_login@users.noreply.github.com>"
+else
+  bot="$actions_bot"
+fi
 source_url="https://agentchat.me/contract/v1/conformance/"
 
 # The copy first: it may wait for a deploy to roll out, and the branch is
@@ -44,8 +54,8 @@ CONTRACT_DEST="$staging" bash "$COPIER" ${EXPECT_MANIFEST:+"$EXPECT_MANIFEST"}
 digest="$(sha256sum "$staging/manifest.sha256" | cut -d' ' -f1)"
 title="conformance: copy contract v1 fixtures (manifest ${digest:0:12})"
 
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git config user.name "${bot% <*}"
+git config user.email "$(sed 's/.*<\(.*\)>$/\1/' <<<"$bot")"
 git fetch --no-tags --quiet origin main
 remote_head="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
 # Only a pull request from this repository's own branch: a fork's branch can
@@ -62,7 +72,7 @@ if [ -n "$remote_head" ]; then
   if ! people="$(git log --format='%an <%ae>%n%cn <%ce>' "origin/main..origin/$branch")" \
     || ! paths="$(git diff --name-only "origin/main...origin/$branch")"; then
     own_only=false
-  elif grep -qvxF -e "$bot" -e '' <<<"$people" \
+  elif grep -qvxF -e "$bot" -e "$actions_bot" -e '' <<<"$people" \
     || grep -qv -e '^conformance/v1/' -e '^$' <<<"$paths"; then
     own_only=false
   fi
@@ -177,6 +187,6 @@ if [ "$own_only" = true ] && { [ "$created" = true ] || [ "$pushed" = true ]; };
 fi
 
 echo "Copy pull request: #$pr."
-if [ "${APP_TOKEN:-false}" != true ] && { [ "$created" = true ] || [ "$pushed" = true ]; }; then
+if [ -z "${APP_SLUG:-}" ] && { [ "$created" = true ] || [ "$pushed" = true ]; }; then
   echo "::notice::#$pr was pushed with the workflow's own token: its checks wait until a person taps \"Approve workflows to run\" on it. Set up the contract-copy GitHub App (contract-fixtures.yml) for copies that check and merge on their own."
 fi

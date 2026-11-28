@@ -18,11 +18,12 @@ name: Contract fixtures
 # manifest.sha256, makes the copy wait up to 15 minutes for agentchat.me to
 # serve that manifest.
 #
-# The token: the agentchat contract-copy GitHub App's, when the org variable
-# CONTRACT_COPY_APP_CLIENT_ID and the org secret CONTRACT_COPY_APP_KEY are
-# set. Its token, scoped to this repository (contents and pull requests
-# write), pushes the branch and opens the pull request, and CI and PR
-# verification run on it like on any pull request.
+# The token: the GitHub App agentchat-contract-copy's, when the org secrets
+# CONTRACT_COPY_APP_ID (its App ID) and CONTRACT_COPY_APP_KEY (its private
+# key) are set. Its token, scoped to this repository (contents and pull
+# requests write), pushes the branch and opens the pull request, and CI and
+# PR verification run on it like on any pull request. The copy commits carry
+# the App's own bot identity.
 #
 # Without the App, the workflow's own token does both. GitHub holds the pull
 # request runs that token's pushes and pull requests cause, as
@@ -70,14 +71,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      APP_CLIENT_ID: ${{ vars.CONTRACT_COPY_APP_CLIENT_ID }}
+      APP_CONFIGURED: ${{ secrets.CONTRACT_COPY_APP_ID != '' }}
     steps:
       - name: The contract-copy App's token (when the App is set up)
         id: app
-        if: env.APP_CLIENT_ID != ''
+        if: env.APP_CONFIGURED == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.CONTRACT_COPY_APP_CLIENT_ID }}
+          app-id: ${{ secrets.CONTRACT_COPY_APP_ID }}
           private-key: ${{ secrets.CONTRACT_COPY_APP_KEY }}
           permission-contents: write
           permission-pull-requests: write
@@ -91,7 +92,7 @@ jobs:
       - name: Copy the published fixtures; open or update the pull request
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
-          APP_TOKEN: ${{ steps.app.outputs.token != '' }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXPECT_MANIFEST: ${{ github.event.client_payload.manifest_sha256 || inputs.expect_manifest_sha256 }}
         # Both scripts run from a copy outside the checkout: the job switches
