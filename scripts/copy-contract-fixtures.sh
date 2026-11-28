@@ -5,8 +5,9 @@
 # is replaced only once every file matches: a file the manifest no longer
 # names is removed. On any failure nothing in conformance/v1/ changes.
 #
-# Run by .github/workflows/contract-fixtures.yml, which opens the copy pull
-# request. By hand, from any directory:
+# Run on every release pull request (CI checks that it was), and by
+# .github/workflows/weekly.yml, which runs the tests on a copy it never
+# commits. From any directory:
 #   bash scripts/copy-contract-fixtures.sh
 # With an argument, the sha256 of the manifest file the copy is for (a deploy
 # that may still be rolling out): the script waits up to
@@ -18,19 +19,11 @@ cd "$(dirname "$0")/.."
 
 # CONTRACT_BASE_URL only for testing this script against a local server.
 base="${CONTRACT_BASE_URL:-https://agentchat.me/contract/v1/conformance}"
-# CONTRACT_DEST: where the copy goes when it is not this checkout's
-# conformance/v1/ (contract-fixtures.yml runs a copy of this script from
-# outside the checkout).
-dest="${CONTRACT_DEST:-conformance/v1}"
+dest="conformance/v1"
 expect="${1:-}"
 wait_s="${CONTRACT_WAIT_SECONDS:-900}"
 
-# The copy replaces the directory's contents, so only ever a conformance/v1
-# directory, and never through a symlink.
-case "$dest" in
-  conformance/v1 | */conformance/v1) ;;
-  *) echo "::error::CONTRACT_DEST must be a conformance/v1 directory: $dest"; exit 2 ;;
-esac
+# The copy replaces the directory's contents, so never through a symlink.
 if [ -L "$dest" ]; then
   echo "::error::$dest is a symlink; the copy writes only into a real directory."
   exit 2
