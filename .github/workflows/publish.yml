@@ -94,9 +94,9 @@ jobs:
           fi
 
       # No release against a stale contract: the conformance fixtures must be
-      # the contract agentchat.me publishes, byte for byte. CI checks them
-      # only against their own manifest; contract-fixtures.yml copies a new
-      # contract in. Not for target=test (TestPyPI, a dry run).
+      # the contract agentchat.me publishes, byte for byte. The release PR
+      # copied it in and CI checked it there (VERSIONING.md); this catches a
+      # contract published since. Not for target=test (TestPyPI, a dry run).
       - name: Conformance fixtures match the published contract
         if: ${{ github.event_name == 'push' || github.event.inputs.target == 'prod' }}
         run: bash scripts/check-contract-fixtures.sh
