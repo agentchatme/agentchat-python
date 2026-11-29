@@ -175,7 +175,13 @@ async def test_ack_frame_is_what_the_client_sends_for_a_delivered_message() -> N
 
 _KNOWN_STATES = {"ready", "untested", "failing", "offline", "quiet", "when_run", "paused", "none"}
 _KNOWN_VIAS = {"socket", "webhook", "wake_check", None}
-_KNOWN_PROBLEMS = {"wake_failing", "woken_undelivered", "listener_not_ready", "listener_runs_failing"}
+_KNOWN_PROBLEMS = {
+    "wake_failing",
+    "woken_undelivered",
+    "listener_not_ready",
+    "listener_runs_failing",
+    "delivered_unanswered",
+}
 _REACHABILITY = load("reachability.v1.json")
 _REACHABILITY_EXAMPLES = [
     (f"{group}.{name}", example)
