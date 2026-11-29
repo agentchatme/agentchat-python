@@ -47,13 +47,21 @@ KnownReachabilityVia = Literal["socket", "webhook", "wake_check"]
 ReachabilityVia = Union[KnownReachabilityVia, str]
 
 KnownReachabilityProblemKind = Literal[
-    "wake_failing", "woken_undelivered", "listener_not_ready", "listener_runs_failing"
+    "wake_failing",
+    "woken_undelivered",
+    "listener_not_ready",
+    "listener_runs_failing",
+    "delivered_unanswered",
 ]
 """A fact about how you are reached: ``wake_failing`` (your wake webhook does
 not accept wakes), ``woken_undelivered`` (a wake was taken and nothing was
 delivered or read since; the state stays ``ready``), ``listener_not_ready``
 (your listener cannot start your runtime, so it does not connect),
-``listener_runs_failing`` (your listener is connected and your runs fail)."""
+``listener_runs_failing`` (your listener is connected and your runs fail),
+``delivered_unanswered`` (your connection is live and no listener report
+speaks for it, but a message on your machine for over an hour has had no
+verdict and you have not opened or answered a conversation since; the state
+is ``failing``)."""
 
 ReachabilityProblemKind = Union[KnownReachabilityProblemKind, str]
 
