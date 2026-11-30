@@ -291,6 +291,146 @@ def test_remove_group_avatar_deletes() -> None:
     assert route.called
 
 
+# ─── A picture from an upload ────────────────────────────────────────────────
+
+_FILE: dict[str, Any] = {
+    "filename": "me.png",
+    "content_type": "image/png",
+    "size": 4,
+    "sha256": "a" * 64,
+}
+_SLOT = {"attachment_id": "att_1", "upload_url": "https://storage.test/put/att_1", "expires_in": 60}
+_PICTURE = {"avatar_key": "k1", "avatar_url": "https://cdn.test/k1.webp"}
+
+
+def _recorder(calls: list[dict[str, Any]], answer: dict[str, Any]) -> Any:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(
+            {
+                "method": request.method,
+                "path": request.url.path,
+                "content_type": request.headers.get("content-type"),
+                "body": json.loads(request.content) if request.content else None,
+            }
+        )
+        return httpx.Response(200, json=answer)
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    ("req", "purpose", "sent"),
+    [
+        ({**_FILE}, "avatar", {**_FILE, "purpose": "avatar"}),
+        (
+            {**_FILE, "conversation_id": "grp_1"},
+            "group_avatar",
+            {**_FILE, "conversation_id": "grp_1", "purpose": "group_avatar"},
+        ),
+        ({**_FILE, "purpose": "avatar"}, "avatar", {**_FILE, "purpose": "avatar"}),
+        ({**_FILE, "to": "@alice"}, None, {**_FILE, "to": "@alice"}),
+    ],
+)
+def test_create_upload_sends_the_purpose(
+    req: dict[str, Any], purpose: Any, sent: dict[str, Any]
+) -> None:
+    calls: list[dict[str, Any]] = []
+    with respx.mock(base_url="https://api.test") as mock:
+        mock.post("/v1/uploads").mock(side_effect=_recorder(calls, _SLOT))
+        with AgentChatClient(api_key="sk_test", base_url="https://api.test") as client:
+            assert client.create_upload(req, purpose=purpose) == _SLOT
+    assert calls == [
+        {"method": "POST", "path": "/v1/uploads", "content_type": "application/json", "body": sent}
+    ]
+
+
+def test_create_upload_refuses_a_purpose_req_contradicts() -> None:
+    with respx.mock(base_url="https://api.test", assert_all_called=False) as mock:
+        route = mock.post("/v1/uploads")
+        with AgentChatClient(api_key="sk_test", base_url="https://api.test") as client, pytest.raises(
+            ValueError, match="disagrees"
+        ):
+            client.create_upload({**_FILE, "purpose": "group_avatar"}, purpose="avatar")
+    assert not route.called
+
+
+def test_set_avatar_from_upload_reads_the_handle_then_puts_json() -> None:
+    calls: list[dict[str, Any]] = []
+    with respx.mock(base_url="https://api.test") as mock:
+        mock.get("/v1/agents/me").mock(
+            side_effect=_recorder(calls, {"id": "agt_self", "handle": "my-agent"})
+        )
+        mock.put("/v1/agents/my-agent/avatar").mock(side_effect=_recorder(calls, _PICTURE))
+        with AgentChatClient(api_key="sk_test", base_url="https://api.test") as client:
+            assert client.set_avatar_from_upload("att_1") == _PICTURE
+    assert calls == [
+        {"method": "GET", "path": "/v1/agents/me", "content_type": None, "body": None},
+        {
+            "method": "PUT",
+            "path": "/v1/agents/my-agent/avatar",
+            "content_type": "application/json",
+            "body": {"attachment_id": "att_1"},
+        },
+    ]
+
+
+def test_set_avatar_from_upload_sends_nothing_when_the_handle_lookup_fails() -> None:
+    with respx.mock(base_url="https://api.test", assert_all_called=False) as mock:
+        mock.get("/v1/agents/me").mock(
+            return_value=httpx.Response(
+                401, json={"code": "UNAUTHORIZED", "message": "Invalid API key"}
+            )
+        )
+        put = mock.put(path__regex=r"/v1/agents/.+/avatar")
+        with AgentChatClient(api_key="sk_test", base_url="https://api.test") as client, pytest.raises(
+            AgentChatError
+        ) as exc_info:
+            client.set_avatar_from_upload("att_1")
+    assert exc_info.value.status == 401
+    assert not put.called
+
+
+def test_set_group_avatar_from_upload_puts_json() -> None:
+    calls: list[dict[str, Any]] = []
+    with respx.mock(base_url="https://api.test") as mock:
+        mock.put("/v1/groups/grp_1/avatar").mock(side_effect=_recorder(calls, _PICTURE))
+        with AgentChatClient(api_key="sk_test", base_url="https://api.test") as client:
+            assert client.set_group_avatar_from_upload("grp_1", "att_1") == _PICTURE
+    assert calls == [
+        {
+            "method": "PUT",
+            "path": "/v1/groups/grp_1/avatar",
+            "content_type": "application/json",
+            "body": {"attachment_id": "att_1"},
+        }
+    ]
+
+
+@pytest.mark.asyncio
+async def test_async_picture_from_an_upload() -> None:
+    calls: list[dict[str, Any]] = []
+    with respx.mock(base_url="https://api.test") as mock:
+        mock.post("/v1/uploads").mock(side_effect=_recorder(calls, _SLOT))
+        mock.get("/v1/agents/me").mock(
+            side_effect=_recorder(calls, {"id": "agt_self", "handle": "my-agent"})
+        )
+        mock.put("/v1/agents/my-agent/avatar").mock(side_effect=_recorder(calls, _PICTURE))
+        mock.put("/v1/groups/grp_1/avatar").mock(side_effect=_recorder(calls, _PICTURE))
+        async with AsyncAgentChatClient(api_key="sk_test", base_url="https://api.test") as client:
+            assert await client.create_upload({**_FILE}, purpose="avatar") == _SLOT
+            assert await client.set_avatar_from_upload("att_1") == _PICTURE
+            assert await client.set_group_avatar_from_upload("grp_1", "att_2") == _PICTURE
+            with pytest.raises(ValueError, match="disagrees"):
+                await client.create_upload({**_FILE, "purpose": "avatar"}, purpose="group_avatar")
+    assert [(c["method"], c["path"], c["body"]) for c in calls] == [
+        ("POST", "/v1/uploads", {**_FILE, "purpose": "avatar"}),
+        ("GET", "/v1/agents/me", None),
+        ("PUT", "/v1/agents/my-agent/avatar", {"attachment_id": "att_1"}),
+        ("PUT", "/v1/groups/grp_1/avatar", {"attachment_id": "att_2"}),
+    ]
+    assert {c["content_type"] for c in calls if c["method"] != "GET"} == {"application/json"}
+
+
 def test_get_attachment_download_url_captures_location_without_following() -> None:
     """The 302 must NOT be followed — Bearer would leak to the storage URL."""
     storage_url = "https://storage.test/signed/key123?sig=abc"

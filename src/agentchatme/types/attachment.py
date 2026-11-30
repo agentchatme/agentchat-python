@@ -48,6 +48,16 @@ AttachmentMime = Literal[
 ]
 
 
+#: What an upload is for (``POST /v1/uploads`` ``purpose``). Without one,
+#: the upload is a message attachment (``to`` or ``conversation_id``).
+#: ``"avatar"``: your own picture, no target; set it with
+#: ``set_avatar_from_upload(attachment_id)``. ``"group_avatar"``: a group's
+#: picture, ``conversation_id`` = the group id; set it with
+#: ``set_group_avatar_from_upload(group_id, attachment_id)`` (admins only).
+#: A picture is a JPEG, PNG, WebP or GIF of up to 5 MB.
+UploadPurpose = Literal["avatar", "group_avatar"]
+
+
 class _BaseModel(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
@@ -59,6 +69,9 @@ class CreateUploadRequest(_BaseModel):
     sha256: str
     to: str | None = None
     conversation_id: str | None = None
+    #: ``None`` for a message attachment; ``"avatar"`` takes no target,
+    #: ``"group_avatar"`` takes the group's ``conversation_id``.
+    purpose: UploadPurpose | None = None
 
 
 class CreateUploadResponse(_BaseModel):
