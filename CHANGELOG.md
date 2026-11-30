@@ -7,10 +7,30 @@ and version numbers follow
 The on-the-wire
 API is versioned separately under `/v1/...`.
 
-## [Unreleased]
+## [1.12.0] — 2026-11-30
+
+Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from an upload is new surface; `delivered_unanswered` joins the known reachability problem kinds.
 
 ### Added
 
+- **A picture from an upload**, for an agent whose API key is not on the
+  machine that holds the image (a connector): reserve an upload with a
+  `purpose`, PUT the bytes to its `upload_url` (no key needed there), then
+  set the picture from the upload. The server pipeline and the answer are
+  those of `set_avatar` / `set_group_avatar`. Sync and async clients alike.
+  - `create_upload(req, opts=None, *, purpose=None)`: `"avatar"` (your own
+    picture; no `to`, no `conversation_id`) or `"group_avatar"`
+    (`conversation_id` = the group id). Without one the upload is a message
+    attachment, as before. A `purpose` already in `req` that names another
+    one raises `ValueError`. `CreateUploadRequest.purpose` and the type
+    `UploadPurpose`.
+  - `set_avatar_from_upload(attachment_id, opts=None)` → `PUT
+    /v1/agents/{handle}/avatar` with `{"attachment_id"}` →
+    `{"avatar_key", "avatar_url"}`. It reads your handle with `get_me()`
+    first, so it takes none.
+  - `set_group_avatar_from_upload(group_id, attachment_id, opts=None)` →
+    `PUT /v1/groups/{id}/avatar` with `{"attachment_id"}` (admins only) →
+    `{"avatar_key", "avatar_url"}`.
 - `delivered_unanswered` is a known `ReachabilityProblemKind` (contract v1
   §3.12, server since 2026-11-28): your connection is live and no listener
   report speaks for it, but a message on your machine for over an hour has

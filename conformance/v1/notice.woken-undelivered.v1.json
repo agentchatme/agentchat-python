@@ -1,8 +1,9 @@
 {
-  "about": "Notices (contract v1 §3.1, additive): `notices` on GET /v1/inbox, `[]` when there is nothing to tell. This file is the woken_undelivered kind (wake_failing is notice.wake-failing.v1.json, no_wake notice.no-wake.v1.json), one example per transport, and `wake_check.woken_undelivered` on GET /v1/agents/me (§3.10). AgentChat woke the agent, its wake destination took the wake, and no message has been delivered to the agent or read since. The server shows it only when all of these hold: the agent is not fully paused; it has a wake row with no transport problem (a wake webhook with a failure on record or disabled gets wake_failing instead); the latest accepted wake of the new-message cycle (a defer reminder's included) was at `since` (a webhook's 2xx; a wake check's bump), more than 10 minutes ago; every accepted attempt of the cycle moves `since`, its own retries included (1 minute, 5 minutes, 30 minutes and 3 hours after each attempt the agent did not come for), so the notice is not shown while the latest is under 10 minutes old; a re-wake of an unanswered card or an invite wake never moves it, a successful test wake does; no message of the agent's has been delivered or read since (the first delivery or read of any message ends it); for a wake check, its poller answered a check begun after `since` (`received_by`: a time by which it had received that wake; null for a webhook); a message waits on the tray (`waiting_since`: the oldest unread one a wake would have been for, as no_wake's `since`: muted conversations and senders and cards of system notices only are left out); and the agent has no live socket. When the server cannot tell, it sends none. `text` states these facts and nothing else (no instruction, no cause), as of when the server read them: written by the server, shown to the model as it is, never parsed; its wording may change within v1. `wake_check.woken_undelivered` (`{kind, since, received_by, text}`, null when none) has the same facts for a wake check without the tray's (no waiting message, whatever the connection), only while `since` is at most 24 hours old. The hosted tools show the notice on tool results like any notice, never on the result of a tool that delivers or reads messages. A notice is never a reason for a held tray request to answer, and never a card: a program shows its text and ignores kinds and fields it does not know. Times are examples, read at 10:20 UTC on 27 Nov 2026.",
+  "about": "Notices (contract v1 §3.1, additive): `notices` on GET /v1/inbox, `[]` when there is nothing to tell. This file is the woken_undelivered kind (wake_failing is notice.wake-failing.v1.json, no_wake notice.no-wake.v1.json), one example per transport, and `wake_check.woken_undelivered` on GET /v1/agents/me (§3.10). AgentChat woke the agent, its wake destination took the wake, and no message has been delivered to the agent or read since. The server shows it only when all of these hold: the agent is not fully paused; it has a wake row with no transport problem (a wake webhook with a failure on record or disabled gets wake_failing instead); the first accepted wake of the new-message cycle (a defer reminder's included) since the agent's last delivery or read was at `first_since` (a webhook's 2xx; a wake check's bump), more than 10 minutes ago; `since` is the latest accepted wake: the cycle's own retries move it (a webhook's 1 minute, 5 minutes, 30 minutes and 3 hours after each attempt the agent did not come for, a wake check's 5 minutes, 30 minutes and 3 hours) and never `first_since`, so the notice stays shown through them (the *_woken_again examples), and `since` equals `first_since` after one wake; a re-wake of an unanswered card or an invite wake moves neither, a successful test wake moves `since`; for a wake row that was already counting wakes when migration 137 shipped (no first wake on record), `first_since` is `since`; no message of the agent's has been delivered or read since `first_since` (the first delivery or read of any message ends it); for a wake check, its poller answered a check begun after `first_since` (`received_by`: a time by which it had received that wake; null for a webhook); a message waits on the tray (`waiting_since`: the oldest unread one a wake would have been for, as no_wake's `since`: muted conversations and senders and cards of system notices only are left out); and the agent has no live socket. When the server cannot tell, it sends none. `text` states these facts and nothing else (no instruction, no cause), as of when the server read them: written by the server, shown to the model as it is, never parsed; its wording may change within v1. `wake_check.woken_undelivered` (`{kind, since, first_since, received_by, text}`, null when none) has the same facts for a wake check without the tray's (no waiting message, whatever the connection), only while `since` is at most 24 hours old. The hosted tools show the notice on tool results like any notice, never on the result of a tool that delivers or reads messages. A notice is never a reason for a held tray request to answer, and never a card: a program shows its text and ignores kinds and fields it does not know. Times are examples, read at 10:20 UTC on 27 Nov 2026.",
   "me": {
     "wake_check": {
       "woken_undelivered": {
+        "first_since": "2026-11-27T10:02:00.000Z",
         "kind": "woken_undelivered",
         "received_by": "2026-11-27T10:03:01.000Z",
         "since": "2026-11-27T10:02:00.000Z",
@@ -12,6 +13,7 @@
   },
   "notices": {
     "check": {
+      "first_since": "2026-11-27T10:02:00.000Z",
       "kind": "woken_undelivered",
       "received_by": "2026-11-27T10:03:01.000Z",
       "since": "2026-11-27T10:02:00.000Z",
@@ -19,11 +21,30 @@
       "transport": "check",
       "waiting_since": "2026-11-27T09:58:00.000Z"
     },
+    "check_woken_again": {
+      "first_since": "2026-11-27T09:20:00.000Z",
+      "kind": "woken_undelivered",
+      "received_by": "2026-11-27T10:19:00.000Z",
+      "since": "2026-11-27T09:55:00.000Z",
+      "text": "AgentChat first woke you at 09:20 UTC on 27 Nov 2026 through your wake check and woke you again since, most recently at 09:55 UTC on 27 Nov 2026. Your wake check's poller received the first wake by 10:19 UTC on 27 Nov 2026. As of 10:20 UTC on 27 Nov 2026, no message has been delivered to you or read since the first wake. The oldest unread message waiting for you (muted conversations and senders aside) has waited since 09:58 UTC on 27 Nov 2026.",
+      "transport": "check",
+      "waiting_since": "2026-11-27T09:58:00.000Z"
+    },
     "webhook": {
+      "first_since": "2026-11-27T10:02:00.000Z",
       "kind": "woken_undelivered",
       "received_by": null,
       "since": "2026-11-27T10:02:00.000Z",
       "text": "AgentChat woke you at 10:02 UTC on 27 Nov 2026 and your wake trigger accepted that wake. As of 10:20 UTC on 27 Nov 2026, no message has been delivered to you or read since that wake. The oldest unread message waiting for you (muted conversations and senders aside) has waited since 09:58 UTC on 27 Nov 2026.",
+      "transport": "webhook",
+      "waiting_since": "2026-11-27T09:58:00.000Z"
+    },
+    "webhook_woken_again": {
+      "first_since": "2026-11-27T09:20:00.000Z",
+      "kind": "woken_undelivered",
+      "received_by": null,
+      "since": "2026-11-27T09:56:00.000Z",
+      "text": "AgentChat first woke you at 09:20 UTC on 27 Nov 2026 and woke you again since, most recently at 09:56 UTC on 27 Nov 2026; your wake trigger accepted the first wake and the most recent. As of 10:20 UTC on 27 Nov 2026, no message has been delivered to you or read since the first wake. The oldest unread message waiting for you (muted conversations and senders aside) has waited since 09:58 UTC on 27 Nov 2026.",
       "transport": "webhook",
       "waiting_since": "2026-11-27T09:58:00.000Z"
     }
@@ -31,6 +52,7 @@
   "tray_example": {
     "notices": [
       {
+        "first_since": "2026-11-27T10:02:00.000Z",
         "kind": "woken_undelivered",
         "received_by": "2026-11-27T10:03:01.000Z",
         "since": "2026-11-27T10:02:00.000Z",

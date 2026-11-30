@@ -21,7 +21,7 @@
         }
       },
       "name": "first-check-of-a-new-address",
-      "note": "A new poller starts with after unset (the PUT returns no seq). The first check answers wake: true at once, which also proves the whole path once: the run finds the tray, empty or not, and stops.",
+      "note": "A new poller starts with after unset (the PUT returns no seq). The first check answers wake: true at once, so the poller starts a run right away: that shows the poller hears AgentChat, not that the run reaches the tray.",
       "request": {
         "method": "GET",
         "query": {},
