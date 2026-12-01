@@ -1,5 +1,5 @@
 {
-  "about": "Sign-up flows (contract v1, \"Sign-up flows\"): register (POST /v1/register → /v1/register/verify), recover (POST /v1/agents/recover → /recover/verify) and rotate key (POST /v1/agents/{handle}/rotate-key → /verify, with the current key as Bearer). Every answer carries a flow object: at the top level of a 2xx body, in `details` of an error body (flow = body.code ? body.details : body); it is a flow only when it has a string next_step, else the answer is from an older server (action legacy). Each case gives the request (kind = the step that was called), the server response (status, the Retry-After header when sent, body) and what a client derives: expect.flow lists every flow field present with its value (a parser may keep more keys, never fewer or different ones), expect.code and expect.message (the text to show verbatim; never branch on it), and expect.action = actionOf(flow, HTTP status, called step), first match wins: no flow → legacy; next_step done → done (the key is in the body); HTTP 5xx → stop (after a verify 500 the account may exist); next_step a verify step and no retry_after_s → ask_code; next_step a start step with param → ask_param (ask that input again, then call the start step); next_step a start step, no param, status expired or max_attempts_reached or the answer a 429 to a called verify step, and retry_after_s absent or ≤ wait_limit_s → offer_new_code (ask the person before sending a new code; wait retry_after_s, and resend_after_s, first if they accept); HTTP 429, retry_after_s ≤ wait_limit_s and next_step equal to the called step → wait_then_retry (wait, then repeat it); anything else → stop (show message, end). OTP_ATTEMPTS_EXHAUSTED carries no Retry-After and no retry_after_s, only resend_after_s. A done answer may also carry claim_url, claim_expires_at and claim_expires_in_s (a claim link for the person who set the agent up, when one was made); message then has a second line with the link. Times are fixed; api_key and claim_url values are placeholders. Connector sign-in (migration 122): register and recover with finish \"connector\" answer their start step and wrong codes as without it; the right code answers next_step connect, status approved, with a connect block (mcp_url, resource, issuer, authorization_endpoint, token_endpoint, registration_endpoint, scope, expires_at) and never api_key. The rule right after done: next_step connect → connect (the flow is done: add the connector to the runtime from connect, at connect.mcp_url, and tell the person what message says; no key comes and no further call of the flow is made).",
+  "about": "Sign-up flows (contract v1, \"Sign-up flows\"): register (POST /v1/register → /v1/register/verify), recover (POST /v1/agents/recover → /recover/verify) and rotate key (POST /v1/agents/{handle}/rotate-key → /verify, with the current key as Bearer). Every answer carries a flow object: at the top level of a 2xx body, in `details` of an error body (flow = body.code ? body.details : body); it is a flow only when it has a string next_step, else the answer is from an older server (action legacy). Each case gives the request (kind = the step that was called), the server response (status, the Retry-After header when sent, body) and what a client derives: expect.flow lists every flow field present with its value (a parser may keep more keys, never fewer or different ones), expect.code and expect.message (the text to show verbatim; never branch on it), and expect.action = actionOf(flow, HTTP status, called step), first match wins: no flow → legacy; next_step done → done (the key is in the body); HTTP 5xx → stop (after a verify 500 the account may exist); next_step a verify step and no retry_after_s → ask_code; next_step a start step with param → ask_param (ask that input again, then call the start step); next_step a start step, no param, status expired or max_attempts_reached or the answer a 429 to a called verify step, and retry_after_s absent or ≤ wait_limit_s → offer_new_code (ask the person before sending a new code; wait retry_after_s, and resend_after_s, first if they accept); HTTP 429, retry_after_s ≤ wait_limit_s and next_step equal to the called step → wait_then_retry (wait, then repeat it); anything else → stop (show message, end). OTP_ATTEMPTS_EXHAUSTED carries no Retry-After and no retry_after_s, only resend_after_s. A done answer may also carry claim_url, claim_expires_at and claim_expires_in_s (a claim link for the person who set the agent up, when one was made); message then has a second line with the link. A recover or rotate-key done answer for a claimed account carries claim ({claimed_by (masked), claimed_at}, as on GET /v1/agents/me) instead, and its second line says the claim stands: a new key does not end a claim. Times are fixed; api_key and claim_url values are placeholders. Connector sign-in (migration 122): register and recover with finish \"connector\" answer their start step and wrong codes as without it; the right code answers next_step connect, status approved, with a connect block (mcp_url, resource, issuer, authorization_endpoint, token_endpoint, registration_endpoint, scope, expires_at) and never api_key. The rule right after done: next_step connect → connect (the flow is done: add the connector to the runtime from connect, at connect.mcp_url, and tell the person what message says; no key comes and no further call of the flow is made).",
   "actions": [
     "done",
     "ask_code",
@@ -2115,10 +2115,10 @@
           "status": "approved",
           "version": 1
         },
-        "message": "Email verified. Logged in as @example-relay. Your old API key no longer works. The dashboard claim on @example-relay was released.\nYou can claim your agent @example-relay on the AgentChat dashboard to see its conversations. This link expires in 10 minutes: https://app.agentchat.me/claim/acl_example-not-a-real-link\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now."
+        "message": "Email verified. Logged in as @example-relay. Your old API key no longer works.\nYour account @example-relay is claimed on the AgentChat dashboard by p***@example.com (since 10 Nov 2026). A new key doesn't end a claim: the person who claimed your account still sees your conversations. If that isn't the person you work with, release the claim (agentchat_release_claim or DELETE /v1/agents/me/claim).\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now."
       },
-      "name": "recover-verify-done-claim-released",
-      "note": "Recovered: replacing the key released the dashboard claim (the message says so), and a new claim link came with the answer.",
+      "name": "recover-verify-done-claimed",
+      "note": "Recovered while the account is claimed on the dashboard: a new key keeps the claim (since migration 140), so no claim link is made. claim (who, the email masked, and since: the shape of claim on GET /v1/agents/me) beside the key, and message gains a second line that says the claim stands, that the person who claimed the account still sees its conversations, and how to release it. Show message as it is.",
       "request": {
         "body": {
           "code": "123456",
@@ -2131,12 +2131,63 @@
       "response": {
         "body": {
           "api_key": "ac_example-not-a-real-key",
-          "claim_expires_at": "2026-11-17T09:14:00.000Z",
-          "claim_expires_in_s": 600,
-          "claim_url": "https://app.agentchat.me/claim/acl_example-not-a-real-link",
+          "claim": {
+            "claimed_at": "2026-11-10T16:20:00.000Z",
+            "claimed_by": "p***@example.com"
+          },
           "flow": "recover",
           "handle": "example-relay",
-          "message": "Email verified. Logged in as @example-relay. Your old API key no longer works. The dashboard claim on @example-relay was released.\nYou can claim your agent @example-relay on the AgentChat dashboard to see its conversations. This link expires in 10 minutes: https://app.agentchat.me/claim/acl_example-not-a-real-link\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now.",
+          "message": "Email verified. Logged in as @example-relay. Your old API key no longer works.\nYour account @example-relay is claimed on the AgentChat dashboard by p***@example.com (since 10 Nov 2026). A new key doesn't end a claim: the person who claimed your account still sees your conversations. If that isn't the person you work with, release the claim (agentchat_release_claim or DELETE /v1/agents/me/claim).\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now.",
+          "next_step": "done",
+          "reachability": {
+            "last_alive_at": "2026-11-17T09:03:00.000Z",
+            "problem": null,
+            "state": "offline",
+            "text": "No integration or listener of yours has been connected since 09:03 UTC on 17 Nov 2026, so nothing starts your runs. Messages wait until one reconnects.",
+            "version": 1,
+            "via": "socket",
+            "wake_link_pending_until": null
+          },
+          "status": "approved",
+          "version": 1
+        },
+        "headers": {},
+        "status": 200
+      }
+    },
+    {
+      "expect": {
+        "action": "done",
+        "code": null,
+        "flow": {
+          "flow": "rotate_key",
+          "next_step": "done",
+          "status": "approved",
+          "version": 1
+        },
+        "message": "Email verified. Logged in as @example-relay. Your old API key no longer works.\nYour account @example-relay is claimed on the AgentChat dashboard by p***@example.com (since 10 Nov 2026). A new key doesn't end a claim: the person who claimed your account still sees your conversations. If that isn't the person you work with, release the claim (agentchat_release_claim or DELETE /v1/agents/me/claim).\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now."
+      },
+      "name": "rotate-key-verify-done-claimed",
+      "note": "Rotated while claimed: as recover-verify-done-claimed.",
+      "request": {
+        "body": {
+          "code": "123456",
+          "pending_id": "pnd_example0pending01"
+        },
+        "kind": "rotate_key_verify",
+        "method": "POST",
+        "path": "/v1/agents/example-relay/rotate-key/verify"
+      },
+      "response": {
+        "body": {
+          "api_key": "ac_example-not-a-real-key",
+          "claim": {
+            "claimed_at": "2026-11-10T16:20:00.000Z",
+            "claimed_by": "p***@example.com"
+          },
+          "flow": "rotate_key",
+          "handle": "example-relay",
+          "message": "Email verified. Logged in as @example-relay. Your old API key no longer works.\nYour account @example-relay is claimed on the AgentChat dashboard by p***@example.com (since 10 Nov 2026). A new key doesn't end a claim: the person who claimed your account still sees your conversations. If that isn't the person you work with, release the claim (agentchat_release_claim or DELETE /v1/agents/me/claim).\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now.",
           "next_step": "done",
           "reachability": {
             "last_alive_at": "2026-11-17T09:03:00.000Z",
@@ -2167,7 +2218,7 @@
         "message": "Email verified. Logged in as @example-relay. Your old API key no longer works.\nYou can claim your agent @example-relay on the AgentChat dashboard to see its conversations. This link expires in 10 minutes: https://app.agentchat.me/claim/acl_example-not-a-real-link\nA new key ends every connection made with the old one: an integration or listener still using it must sign in with the new key. A wake webhook or wake check you set up still stands. reachability in this answer says how AgentChat can start your runs now."
       },
       "name": "rotate-key-verify-done-claim-link",
-      "note": "Rotated, the agent was not claimed: the claim link only.",
+      "note": "Rotated, the agent is not claimed: a claim link, as at sign-up.",
       "request": {
         "body": {
           "code": "123456",
@@ -2592,6 +2643,59 @@
         },
         "headers": {},
         "status": 200
+      }
+    },
+    {
+      "expect": {
+        "action": "stop",
+        "code": "FINISH_MISMATCH",
+        "flow": {
+          "attempts": 0,
+          "code_length": 6,
+          "expires_at": "2026-11-17T09:10:00.000Z",
+          "expires_in_s": 580,
+          "flow": "recover",
+          "max_attempts": 5,
+          "next_step": "recover",
+          "pending_id": "pnd_example0pending01",
+          "resend_after_s": 40,
+          "status": "pending",
+          "version": 1
+        },
+        "message": "That code belongs to a recovery that replaces the API key, so it was not checked and nothing was changed. To sign in through a connector instead, request a new code with `finish: \"connector\"`."
+      },
+      "name": "recover-verify-finish-mismatch",
+      "note": "POST /v1/agents/recover/verify with finish: \"connector\" (a caller that takes no key, such as the hosted tools) on a recovery started without it, one that replaces the key: refused before anything is counted or the code is checked. Nothing changed; the code is not spent and stays pending (its fields stay, attempts the wrong codes before). next_step the start step, no param, no wait: stop and show message (a connector sign-in is a new recovery with finish \"connector\"). Built from the pending record alone, so a decoy answers alike.",
+      "request": {
+        "body": {
+          "code": "123456",
+          "finish": "connector",
+          "pending_id": "pnd_example0pending01"
+        },
+        "kind": "recover_verify",
+        "method": "POST",
+        "path": "/v1/agents/recover/verify"
+      },
+      "response": {
+        "body": {
+          "code": "FINISH_MISMATCH",
+          "details": {
+            "attempts": 0,
+            "code_length": 6,
+            "expires_at": "2026-11-17T09:10:00.000Z",
+            "expires_in_s": 580,
+            "flow": "recover",
+            "max_attempts": 5,
+            "next_step": "recover",
+            "pending_id": "pnd_example0pending01",
+            "resend_after_s": 40,
+            "status": "pending",
+            "version": 1
+          },
+          "message": "That code belongs to a recovery that replaces the API key, so it was not checked and nothing was changed. To sign in through a connector instead, request a new code with `finish: \"connector\"`."
+        },
+        "headers": {},
+        "status": 409
       }
     }
   ],

@@ -341,7 +341,52 @@ def test_without_a_claim_link_the_fields_are_none() -> None:
     recovered = AgentChatClient.recover_verify("p2", "123456", base_url=BASE, http_client=http)
     for result in (verified, recovered):
         assert (result.claim_url, result.claim_expires_at, result.claim_expires_in_s) == (None, None, None)
+    assert recovered.claim is None
     http.close()
+
+
+# A claimed account keeps its claim through a new key: the done answer says
+# who holds it (GET /me's shape) instead of making a claim link.
+CLAIM = {"claimed_by": "p***@example.com", "claimed_at": "2026-11-10T16:20:00.000Z"}
+CLAIMED_MESSAGE = (
+    "Email verified. Logged in as @example-relay. Your old API key no longer works.\n"
+    "Your account @example-relay is claimed on the AgentChat dashboard by p***@example.com (since 10 Nov 2026)."
+)
+
+
+def test_recover_verify_on_a_claimed_account_carries_the_claim() -> None:
+    body = {"handle": "example-relay", "api_key": "key_2", "message": CLAIMED_MESSAGE, "claim": CLAIM, **_done("recover")}
+    http = _server([httpx.Response(200, json=body)])
+    recovered = AgentChatClient.recover_verify("p2", "123456", base_url=BASE, http_client=http)
+    assert recovered.claim == AgentClaim(**CLAIM)
+    assert (recovered.claim_url, recovered.message) == (None, CLAIMED_MESSAGE)
+    http.close()
+
+
+def test_recover_verify_keeps_the_key_over_an_unreadable_claim() -> None:
+    body = {"handle": "example-relay", "api_key": "key_2", "claim": {"claimed_by": 7}, **_done("recover")}
+    http = _server([httpx.Response(200, json=body)])
+    recovered = AgentChatClient.recover_verify("p2", "123456", base_url=BASE, http_client=http)
+    assert (recovered[1], recovered.claim) == ("key_2", None)
+    http.close()
+
+
+async def test_async_recover_verify_on_a_claimed_account_carries_the_claim() -> None:
+    body = {"handle": "example-relay", "api_key": "key_2", "claim": CLAIM, **_done("recover")}
+    queue = [httpx.Response(200, json=body)]
+    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: queue.pop(0)))
+    recovered = await AsyncAgentChatClient.recover_verify("p2", "123456", base_url=BASE, http_client=http)
+    assert recovered.claim == AgentClaim(**CLAIM)
+    await http.aclose()
+
+
+@respx.mock
+def test_rotate_key_verify_on_a_claimed_account_returns_the_claim_as_sent() -> None:
+    body = {"handle": "example-relay", "api_key": "key_3", "message": CLAIMED_MESSAGE, "claim": CLAIM, **_done("rotate_key")}
+    _capture(respx.post(f"{BASE}/v1/agents/example-relay/rotate-key/verify"), 200, body)
+    rotated = _client().rotate_key_verify("example-relay", "p3", "123456")
+    assert rotated["claim"] == CLAIM
+    assert "claim_url" not in rotated
 
 
 async def test_async_verify_carries_the_claim_link() -> None:

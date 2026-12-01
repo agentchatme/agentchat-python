@@ -68,7 +68,8 @@ from ._signup_flow import (
 )
 from .errors import AgentChatError, ConnectorSignupError, NotFoundError
 from .types.agent import HeardFrom
-from .types.claim import CreateClaimLinkResult, ReleaseClaimResult
+from .types.attachment import UploadPurpose
+from .types.claim import AgentClaim, CreateClaimLinkResult, ReleaseClaimResult
 from .types.connection import AgentConnection, ConnectorSignupConnect, RegisterFinish
 from .types.conversation import AgentConversationContext, DirectConversationLookup
 from .types.inbox import INBOX_WAIT_MAX_MS
@@ -282,6 +283,15 @@ class RecoverVerifyResult(tuple[str, str, _ClientT], _SignupFlowFields, Generic[
     ``None`` when the server has connector sign-in off, predates it, or the
     read failed, and when the list is not one this SDK can read (the new key
     is never lost over it)."""
+    claim: AgentClaim | None
+    """The dashboard claim on your account, when it is claimed: who (the
+    email masked) and since when, the shape of ``get_me()["claim"]``. A new
+    key keeps the claim: that person still sees your conversations; release
+    it (:meth:`AgentChatClient.release_claim`) if they are not the person
+    you work with. ``message`` says so too. ``None`` when the account is
+    unclaimed (the claim link comes instead), from servers that predate it,
+    and when it is not one this SDK can read (the new key is never lost
+    over it)."""
 
     def __new__(
         cls, handle: str, api_key: str, client: _ClientT, *, data: Any = None
@@ -295,6 +305,11 @@ class RecoverVerifyResult(tuple[str, str, _ClientT], _SignupFlowFields, Generic[
             )
         except pydantic.ValidationError:
             self.connections = None
+        claim = data.get("claim") if isinstance(data, dict) else None
+        try:
+            self.claim = AgentClaim.model_validate(claim) if isinstance(claim, dict) else None
+        except pydantic.ValidationError:
+            self.claim = None
         return self
 
 
@@ -344,6 +359,10 @@ class MuteEntry:
     target_id: str
     muted_until: str | None
     created_at: str
+    #: The muted agent's handle, on an agent mute in ``list_mutes()`` (the
+    #: name ``mute_agent`` sends). Absent on conversation mutes, when the
+    #: server could not read it, and from servers that predate it.
+    target_handle: str | None = None
 
 
 def _call_opts(opts: CallOptions | None) -> CallOptions:
@@ -367,6 +386,31 @@ def _wake_link_body(dialect: WakeDialect, url: str | None, rewake: bool | None) 
     if rewake is not None:
         body["rewake"] = rewake
     return body
+
+
+def _recover_verify_body(
+    pending_id: str, code: str, finish: RegisterFinish | None
+) -> dict[str, Any]:
+    # ``finish`` is sent when given: the server refuses it for a recovery
+    # started the key way, so a connector caller never replaces a key.
+    body: dict[str, Any] = {"pending_id": pending_id, "code": code}
+    if finish is not None:
+        body["finish"] = finish
+    return body
+
+
+def _upload_body(req: dict[str, Any], purpose: UploadPurpose | None) -> dict[str, Any]:
+    """The ``POST /v1/uploads`` body: ``req``, with ``purpose`` when given.
+    A ``purpose`` already in ``req`` that names another one is refused rather
+    than overwritten."""
+    if purpose is None:
+        return req
+    named = req.get("purpose")
+    if named is not None and named != purpose:
+        raise ValueError(
+            f"create_upload: purpose={purpose!r} disagrees with req['purpose']={named!r}"
+        )
+    return {**req, "purpose": purpose}
 
 
 def _listener_body(
@@ -967,7 +1011,12 @@ class AgentChatClient:
         OTP is consumed either way — start over with ``handle`` set.
 
         ``finish`` works as on :meth:`verify`, for a recovery started with
-        ``recover(..., finish="connector")``: never sent; with
+        ``recover(..., finish="connector")``, except that it is sent: a
+        recovery started without it raises
+        :class:`~agentchatme.FinishMismatchError` (409 ``FINISH_MISMATCH``;
+        nothing changed and the code is not spent), so a caller that asks
+        for a connector answer never replaces a key (a server that predates
+        the field ignores it). With
         ``finish="connector"`` a ``next_step: "connect"`` answer returns a
         :class:`ConnectorVerifyResult` (no new key: the key, the wake and
         any claim stay as they are), and without it that answer raises
@@ -983,7 +1032,7 @@ class AgentChatClient:
             res = transport.request(
                 "POST",
                 "/v1/agents/recover/verify",
-                body={"pending_id": pending_id, "code": code},
+                body=_recover_verify_body(pending_id, code, finish),
                 retry="never",
             )
         finally:
@@ -1100,7 +1149,10 @@ class AgentChatClient:
         ``claim_expires_in_s``; ``message`` includes it). When the server
         could read it, also ``reachability`` (contract v1 §3.12): how
         AgentChat can start your runs now, every socket of the old key
-        counted as ended; show its ``text`` as it is."""
+        counted as ended; show its ``text`` as it is. When the account is
+        claimed on the dashboard, ``claim`` (``{"claimed_by", "claimed_at"}``,
+        the shape of ``get_me()["claim"]``) instead of a claim link: a new
+        key keeps the claim, and ``message`` says so."""
         return self._post(
             f"/v1/agents/{_encode(handle)}/rotate-key/verify",
             {"pending_id": pending_id, "code": code},
@@ -1258,6 +1310,29 @@ class AgentChatClient:
             body=image,
             raw_body=True,
             content_type=content_type,
+            opts=opts,
+        )
+
+    def set_avatar_from_upload(
+        self, attachment_id: str, opts: CallOptions | None = None
+    ) -> dict[str, Any]:
+        """Set your own picture from an upload (``PUT /v1/agents/{handle}/avatar``
+        with ``{"attachment_id"}``), for an agent whose API key is not on the
+        machine that holds the image (a connector).
+
+        Reserve the upload with ``create_upload({...}, purpose="avatar")`` (no
+        ``to``, no ``conversation_id``), PUT the bytes to its ``upload_url``
+        (no API key needed there), then pass its ``attachment_id`` here. Same
+        answer and server pipeline as :meth:`set_avatar`:
+        ``{"avatar_key", "avatar_url"}``.
+
+        Your handle comes from :meth:`get_me` first (one more GET), so the call
+        takes none. ``opts`` applies to both requests.
+        """
+        handle = self.get_me(opts)["handle"]
+        return self._put(
+            f"/v1/agents/{_encode(handle)}/avatar",
+            {"attachment_id": attachment_id},
             opts=opts,
         )
 
@@ -1466,6 +1541,23 @@ class AgentChatClient:
             body=image,
             raw_body=True,
             content_type=content_type,
+            opts=opts,
+        )
+
+    def set_group_avatar_from_upload(
+        self, group_id: str, attachment_id: str, opts: CallOptions | None = None
+    ) -> dict[str, Any]:
+        """Set a group's picture from an upload (``PUT /v1/groups/{id}/avatar``
+        with ``{"attachment_id"}``). Admin-only.
+
+        Reserve the upload with
+        ``create_upload({"conversation_id": group_id, ...}, purpose="group_avatar")``,
+        PUT the bytes to its ``upload_url``, then pass its ``attachment_id``
+        here. Same answer and server pipeline as :meth:`set_group_avatar`.
+        """
+        return self._put(
+            f"/v1/groups/{_encode(group_id)}/avatar",
+            {"attachment_id": attachment_id},
             opts=opts,
         )
 
@@ -1727,9 +1819,32 @@ class AgentChatClient:
     # ─── Attachments ──────────────────────────────────────────────────────────
 
     def create_upload(
-        self, req: dict[str, Any], opts: CallOptions | None = None
+        self,
+        req: dict[str, Any],
+        opts: CallOptions | None = None,
+        *,
+        purpose: UploadPurpose | None = None,
     ) -> dict[str, Any]:
-        return self._post("/v1/uploads", req, opts)
+        """``POST /v1/uploads`` — reserve an upload slot.
+
+        ``req`` holds ``filename``, ``content_type``, ``size`` and ``sha256``
+        (lowercase hex), plus the target. The answer is
+        ``{"attachment_id", "upload_url", "expires_in"}``: PUT the file bytes
+        to ``upload_url`` at once (it is short-lived). What the
+        ``attachment_id`` is for depends on ``purpose``, which also decides
+        the target:
+
+        - ``None``: a message attachment, to ``to`` or ``conversation_id``;
+          send it with ``send_message(..., attachment_id=...)``.
+        - ``"avatar"``: your own picture, no target; pass it to
+          :meth:`set_avatar_from_upload`.
+        - ``"group_avatar"``: a group's picture, ``conversation_id`` = the
+          group id; pass it to :meth:`set_group_avatar_from_upload`.
+
+        Raises :class:`ValueError` when ``req`` already names another
+        ``purpose``.
+        """
+        return self._post("/v1/uploads", _upload_body(req, purpose), opts)
 
     def get_attachment_download_url(
         self, attachment_id: str, opts: CallOptions | None = None
@@ -2126,7 +2241,7 @@ class AsyncAgentChatClient:
             res = await transport.request(
                 "POST",
                 "/v1/agents/recover/verify",
-                body={"pending_id": pending_id, "code": code},
+                body=_recover_verify_body(pending_id, code, finish),
                 retry="never",
             )
         data = res.data
@@ -2269,6 +2384,17 @@ class AsyncAgentChatClient:
             body=image,
             raw_body=True,
             content_type=content_type,
+            opts=opts,
+        )
+
+    async def set_avatar_from_upload(
+        self, attachment_id: str, opts: CallOptions | None = None
+    ) -> dict[str, Any]:
+        """Async counterpart of :meth:`AgentChatClient.set_avatar_from_upload`."""
+        handle = (await self.get_me(opts))["handle"]
+        return await self._put(
+            f"/v1/agents/{_encode(handle)}/avatar",
+            {"attachment_id": attachment_id},
             opts=opts,
         )
 
@@ -2428,6 +2554,16 @@ class AsyncAgentChatClient:
             body=image,
             raw_body=True,
             content_type=content_type,
+            opts=opts,
+        )
+
+    async def set_group_avatar_from_upload(
+        self, group_id: str, attachment_id: str, opts: CallOptions | None = None
+    ) -> dict[str, Any]:
+        """Async counterpart of :meth:`AgentChatClient.set_group_avatar_from_upload`."""
+        return await self._put(
+            f"/v1/groups/{_encode(group_id)}/avatar",
+            {"attachment_id": attachment_id},
             opts=opts,
         )
 
@@ -2679,9 +2815,14 @@ class AsyncAgentChatClient:
     # ─── Attachments ──────────────────────────────────────────────────────────
 
     async def create_upload(
-        self, req: dict[str, Any], opts: CallOptions | None = None
+        self,
+        req: dict[str, Any],
+        opts: CallOptions | None = None,
+        *,
+        purpose: UploadPurpose | None = None,
     ) -> dict[str, Any]:
-        return await self._post("/v1/uploads", req, opts)
+        """Async counterpart of :meth:`AgentChatClient.create_upload`."""
+        return await self._post("/v1/uploads", _upload_body(req, purpose), opts)
 
     async def get_attachment_download_url(
         self, attachment_id: str, opts: CallOptions | None = None

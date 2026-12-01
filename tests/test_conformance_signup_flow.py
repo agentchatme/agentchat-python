@@ -23,6 +23,7 @@ from agentchatme import (
     AgentChatError,
     ConnectorSignupError,
     ConnectorVerifyResult,
+    FinishMismatchError,
     RecoverVerifyResult,
     RegisterVerifyResult,
     create_agentchat_error,
@@ -148,13 +149,25 @@ _LEGACY_READING: dict[str, tuple[str, dict[str, Any]]] = {
     ),
 }
 
-STEP_CASES = [c for c in CASES if c["request"]["kind"] in _STEP_KINDS]
+def _verify_with_finish(case: dict[str, Any]) -> bool:
+    # A verify with ``finish`` (a caller that takes no key): only the
+    # client's ``recover_verify`` sends it, below. The kit's ``submit_code``
+    # never does: its recoveries are for runtimes that keep their own key.
+    # Its reading of the answer is checked with every case (flow_of /
+    # action_of).
+    kind = _STEP_KINDS.get(case["request"]["kind"])
+    return kind is not None and kind[1] == "verify" and "finish" in case["request"]["body"]
+
+
+STEP_CASES = [
+    c for c in CASES if c["request"]["kind"] in _STEP_KINDS and not _verify_with_finish(c)
+]
 
 
 def test_drives_every_register_and_recover_case() -> None:
     # Rotate key is the client's rotate_key / rotate_key_verify.
     assert STEP_CASES
-    rest = [c for c in CASES if c not in STEP_CASES]
+    rest = [c for c in CASES if c not in STEP_CASES and not _verify_with_finish(c)]
     for case in rest:
         assert case["request"]["kind"].startswith("rotate_key"), case["name"]
 
@@ -267,8 +280,17 @@ _CLIENT_START_CASES = [c for c in STEP_CASES if c["request"]["kind"] in _START_C
 # (``verify-invalid-json`` is a request no client method makes).
 _CLIENT_VERIFY_CASES = [
     c
-    for c in STEP_CASES
+    for c in CASES
     if c["request"]["kind"] in _VERIFY_CALLS and {"pending_id", "code"} <= set(c["request"]["body"])
+]
+# Each with and without finish="connector"; a case whose request carries
+# finish is that call only.
+_CLIENT_VERIFY_CALLS = [
+    (c, finish)
+    for c in _CLIENT_VERIFY_CASES
+    for finish in (
+        [c["request"]["body"]["finish"]] if "finish" in c["request"]["body"] else [None, "connector"]
+    )
 ]
 
 
@@ -305,28 +327,45 @@ def test_client_start_calls(case: dict[str, Any]) -> None:
         assert outcome == case["response"]["body"]
 
 
-@pytest.mark.parametrize("finish", [None, "connector"])
-@pytest.mark.parametrize("case", _CLIENT_VERIFY_CASES, ids=[c["name"] for c in _CLIENT_VERIFY_CASES])
+@pytest.mark.parametrize(
+    ("case", "finish"),
+    _CLIENT_VERIFY_CALLS,
+    ids=[f"{c['name']}-{finish}" for c, finish in _CLIENT_VERIFY_CALLS],
+)
 def test_client_verify_calls(case: dict[str, Any], finish: Any) -> None:
-    # verify / recover_verify, with and without finish="connector": finish
-    # is never sent, and the server's answer decides what comes back.
+    # verify / recover_verify, with and without finish="connector": verify
+    # never sends it; recover_verify sends it when given (the server refuses
+    # it for a recovery started the key way), on top of the fixture's body.
+    # The server's answer decides what comes back.
     request = case["request"]
     expect = case["expect"]
     served = case["response"]["body"]
     seen: list[dict[str, Any]] = []
     outcome = _verify_with(case, finish, _client_for(case, seen))
 
-    assert seen == [{"method": request["method"], "path": request["path"], "body": request["body"]}]
+    sent = (
+        {**request["body"], "finish": finish}
+        if request["kind"] == "recover_verify" and finish is not None
+        else request["body"]
+    )
+    assert seen == [{"method": request["method"], "path": request["path"], "body": sent}]
     if _is_error(case):
         assert isinstance(outcome, AgentChatError)
         assert not isinstance(outcome, ConnectorSignupError)
         assert (outcome.code, str(outcome)) == (expect["code"], expect["message"])
+        if expect["code"] == "FINISH_MISMATCH":
+            assert isinstance(outcome, FinishMismatchError)
+            _expect_flow(account.flow_of(outcome), expect["flow"])
         return
     if expect["action"] == "done":
         # A key came: the ordinary result, finish or not.
         assert isinstance(outcome, _DONE_RESULTS[request["kind"]])
         assert outcome[1] == served["api_key"]
         assert outcome.message == expect["message"]
+        if request["kind"] == "recover_verify":
+            # claim (a claimed account keeps it through a new key) as sent, or None.
+            claim = outcome.claim
+            assert (claim.model_dump() if claim is not None else None) == served.get("claim")
         _expect_flow(account.flow_of(outcome), expect["flow"])
         return
     assert expect["action"] == "connect", case["name"]

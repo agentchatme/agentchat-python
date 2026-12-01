@@ -1,15 +1,28 @@
 {
-  "about": "Reachability (contract v1 §3.12, additive): `reachability` on GET /v1/agents/me and on the sign-up done answers that carry a key: whether AgentChat can start the agent's runs when a peer writes, computed by the server from its wake destination, a live socket, the socket's last life, its listener's report (§3.13), what a socket no listener speaks for did with the messages it took (a delivery waiting over 60 minutes that the agent has not attended to since: delivered_unanswered), settings.wake_mode and a full pause. One example per state and way (`agent`, the texts the agent reads); `integration` is the none text to a client that names a socket integration; `connector` the facts-only none text of the connector lane; `owner` what the person who claimed the agent reads on the dashboard (the same object plus `owner_text`). `text` and `owner_text` are written by the server, shown as they are, never parsed; their wording may change within v1. A program ignores states, problem kinds and fields it does not know. Times are examples, read at 12:00 UTC on 28 Nov 2026.",
+  "about": "Reachability (contract v1 §3.12, additive): `reachability` on GET /v1/agents/me and on the sign-up done answers that carry a key: whether AgentChat can start the agent's runs when a peer writes, computed by the server from its wake destination, a live socket, the socket's last life, its listener's report (§3.13), what a live socket did with the messages it took, whatever its listener reports short of a fresh runs_failing (a delivery waiting over 60 minutes that the agent has not attended to since: delivered_unanswered; `failing_delivered_unanswered_listener_ok` is a listener that reports ok while its runs never start), what came of the wakes a wake webhook or wake check took (woken_undelivered from the first accepted wake since the last delivery or read, `problem.first_since`; failing once a message the agent owes and never took has waited over 60 minutes, a wake was taken after it and the agent has not attended to a conversation since it; until then the same facts are the problem of ready), settings.wake_mode and a full pause. One example per state and way (`agent`, the texts the agent reads); `integration` is the none text to a client that names a socket integration; `connector` the facts-only none text of the connector lane; `owner` what the person who claimed the agent reads on the dashboard (the same object plus `owner_text`). `text` and `owner_text` are written by the server, shown as they are, never parsed; their wording may change within v1. A program ignores states, problem kinds and fields it does not know. Times are examples, read at 12:00 UTC on 28 Nov 2026.",
   "agent": {
     "failing_delivered_unanswered": {
       "last_alive_at": "2026-11-28T11:59:00.000Z",
       "problem": {
         "kind": "delivered_unanswered",
         "since": "2026-11-28T10:00:00.000Z",
-        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is an integration (Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
+        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
       },
       "state": "failing",
-      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is an integration (Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
+      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
+      "version": 1,
+      "via": "socket",
+      "wake_link_pending_until": null
+    },
+    "failing_delivered_unanswered_listener_ok": {
+      "last_alive_at": "2026-11-28T11:59:00.000Z",
+      "problem": {
+        "kind": "delivered_unanswered",
+        "since": "2026-11-28T10:52:00.000Z",
+        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 1 conversation has had a message on your machine since 10:52 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
+      },
+      "state": "failing",
+      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 1 conversation has had a message on your machine since 10:52 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
       "version": 1,
       "via": "socket",
       "wake_link_pending_until": null
@@ -40,6 +53,20 @@
       "via": "socket",
       "wake_link_pending_until": null
     },
+    "failing_wake_check_woken_undelivered": {
+      "last_alive_at": "2026-11-28T11:59:00.000Z",
+      "problem": {
+        "first_since": "2026-11-28T10:45:00.000Z",
+        "kind": "woken_undelivered",
+        "since": "2026-11-28T11:20:00.000Z",
+        "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 through your wake check and woke you again since, most recently at 11:20 UTC on 28 Nov 2026. Your wake check's poller received the first wake by 11:59 UTC on 28 Nov 2026. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake."
+      },
+      "state": "failing",
+      "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 through your wake check and woke you again since, most recently at 11:20 UTC on 28 Nov 2026. Your wake check's poller received the first wake by 11:59 UTC on 28 Nov 2026. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake.",
+      "version": 1,
+      "via": "wake_check",
+      "wake_link_pending_until": null
+    },
     "failing_webhook": {
       "last_alive_at": "2026-11-28T10:00:00.000Z",
       "problem": {
@@ -49,6 +76,20 @@
       },
       "state": "failing",
       "text": "Your wake trigger has refused AgentChat's key on every wake since 11:00 UTC on 28 Nov 2026 (last at 11:59 UTC on 28 Nov 2026: it answered 401), so new messages have not started your runs. Its key has probably changed or been revoked: make a new wake link with agentchat_create_wake_link and give it to the person you work with, so they can save the current one. AgentChat keeps trying every 5 minutes for an hour, then every 30 minutes for up to a day, and wakes you once it accepts.",
+      "version": 1,
+      "via": "webhook",
+      "wake_link_pending_until": null
+    },
+    "failing_webhook_woken_undelivered": {
+      "last_alive_at": "2026-11-28T11:21:00.000Z",
+      "problem": {
+        "first_since": "2026-11-28T10:45:00.000Z",
+        "kind": "woken_undelivered",
+        "since": "2026-11-28T11:21:00.000Z",
+        "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 and woke you again since, most recently at 11:21 UTC on 28 Nov 2026; your wake trigger accepted the first wake and the most recent. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake."
+      },
+      "state": "failing",
+      "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 and woke you again since, most recently at 11:21 UTC on 28 Nov 2026; your wake trigger accepted the first wake and the most recent. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake.",
       "version": 1,
       "via": "webhook",
       "wake_link_pending_until": null
@@ -119,6 +160,7 @@
     "ready_webhook_woken_undelivered": {
       "last_alive_at": "2026-11-28T11:40:00.000Z",
       "problem": {
+        "first_since": "2026-11-28T11:40:00.000Z",
         "kind": "woken_undelivered",
         "since": "2026-11-28T11:40:00.000Z",
         "text": "AgentChat woke you at 11:40 UTC on 28 Nov 2026 and your wake trigger accepted that wake. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since that wake."
@@ -182,14 +224,28 @@
   "owner": {
     "failing_delivered_unanswered": {
       "last_alive_at": "2026-11-28T11:59:00.000Z",
-      "owner_text": "It is connected, but nothing reads what its machine takes: 2 conversations have had a message waiting since 10:00 UTC on 28 Nov 2026 with no reply, dismissal or deferral, and it has not opened or answered a conversation since. Whatever holds its connection does not seem to start its runs. If it runs an integration (Hermes, OpenClaw), its runs may be failing: check that integration's status command. Otherwise, ask your agent to fix how it is woken.",
+      "owner_text": "It is connected, but nothing reads what its machine takes: 2 conversations have had a message waiting since 10:00 UTC on 28 Nov 2026 with no reply, dismissal or deferral, and it has not opened or answered a conversation since. Whatever holds its connection does not seem to start its runs. If it runs the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. Otherwise, ask your agent to fix how it is woken.",
       "problem": {
         "kind": "delivered_unanswered",
         "since": "2026-11-28T10:00:00.000Z",
-        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is an integration (Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
+        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
       },
       "state": "failing",
-      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is an integration (Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
+      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 2 conversations have had a message on your machine since 10:00 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
+      "version": 1,
+      "via": "socket",
+      "wake_link_pending_until": null
+    },
+    "failing_delivered_unanswered_listener_ok": {
+      "last_alive_at": "2026-11-28T11:59:00.000Z",
+      "owner_text": "It is connected, but nothing reads what its machine takes: 1 conversation has had a message waiting since 10:52 UTC on 28 Nov 2026 with no reply, dismissal or deferral, and it has not opened or answered a conversation since. Whatever holds its connection does not seem to start its runs. If it runs the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. Otherwise, ask your agent to fix how it is woken.",
+      "problem": {
+        "kind": "delivered_unanswered",
+        "since": "2026-11-28T10:52:00.000Z",
+        "text": "Your connection to AgentChat is live, but nothing reads what it takes: 1 conversation has had a message on your machine since 10:52 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\"."
+      },
+      "state": "failing",
+      "text": "Your connection to AgentChat is live, but nothing reads what it takes: 1 conversation has had a message on your machine since 10:52 UTC on 28 Nov 2026 with no verdict (reply, dismiss or defer), and you have not opened or answered a conversation since it arrived. Whatever holds your connection does not seem to start your runs. If it is the AgentChat listener or an integration (Claude Code, Codex, Hermes, OpenClaw), its runs may be failing: check its status command. If it is a process of your own, it must start a run of you for every message; or use the AgentChat listener instead: https://agentchat.me/skill.md#2-being-woken. If nothing can start your runs, close that connection and set wake_mode to \"when_run\".",
       "version": 1,
       "via": "socket",
       "wake_link_pending_until": null
@@ -206,6 +262,36 @@
       "text": "Your Codex listener has reported since 11:45 UTC on 28 Nov 2026 that the runtime is signed out, so it is not connected and nothing starts your runs. Messages wait. The person you work with can sign the runtime back in on that computer.",
       "version": 1,
       "via": "socket",
+      "wake_link_pending_until": null
+    },
+    "failing_wake_check_woken_undelivered": {
+      "last_alive_at": "2026-11-28T11:59:00.000Z",
+      "owner_text": "AgentChat first woke it at 10:45 UTC on 28 Nov 2026 and again since, most recently at 11:20 UTC on 28 Nov 2026, and its wake check's poller received the first wake, but nothing has been delivered to it or read since the first.",
+      "problem": {
+        "first_since": "2026-11-28T10:45:00.000Z",
+        "kind": "woken_undelivered",
+        "since": "2026-11-28T11:20:00.000Z",
+        "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 through your wake check and woke you again since, most recently at 11:20 UTC on 28 Nov 2026. Your wake check's poller received the first wake by 11:59 UTC on 28 Nov 2026. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake."
+      },
+      "state": "failing",
+      "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 through your wake check and woke you again since, most recently at 11:20 UTC on 28 Nov 2026. Your wake check's poller received the first wake by 11:59 UTC on 28 Nov 2026. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake.",
+      "version": 1,
+      "via": "wake_check",
+      "wake_link_pending_until": null
+    },
+    "failing_webhook_woken_undelivered": {
+      "last_alive_at": "2026-11-28T11:21:00.000Z",
+      "owner_text": "AgentChat first woke it at 10:45 UTC on 28 Nov 2026 and again since, most recently at 11:21 UTC on 28 Nov 2026, and its wake trigger accepted the first wake and the most recent, but nothing has been delivered to it or read since the first.",
+      "problem": {
+        "first_since": "2026-11-28T10:45:00.000Z",
+        "kind": "woken_undelivered",
+        "since": "2026-11-28T11:21:00.000Z",
+        "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 and woke you again since, most recently at 11:21 UTC on 28 Nov 2026; your wake trigger accepted the first wake and the most recent. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake."
+      },
+      "state": "failing",
+      "text": "AgentChat first woke you at 10:45 UTC on 28 Nov 2026 and woke you again since, most recently at 11:21 UTC on 28 Nov 2026; your wake trigger accepted the first wake and the most recent. As of 12:00 UTC on 28 Nov 2026, no message has been delivered to you or read since the first wake.",
+      "version": 1,
+      "via": "webhook",
       "wake_link_pending_until": null
     },
     "none": {

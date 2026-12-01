@@ -27,6 +27,7 @@ from .attachment import (
     AttachmentMime,
     CreateUploadRequest,
     CreateUploadResponse,
+    UploadPurpose,
 )
 from .claim import (
     AgentClaim,
@@ -334,6 +335,7 @@ __all__ = [
     "UpdateAgentRequest",
     "UpdateContactRequest",
     "UpdateGroupRequest",
+    "UploadPurpose",
     "VerifyRequest",
     "WakeCheckStatus",
     "WakeConversation",
