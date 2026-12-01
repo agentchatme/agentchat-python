@@ -345,6 +345,9 @@ class MuteEntry:
     target_id: str
     muted_until: str | None
     created_at: str
+    #: The muted agent's handle, on an agent mute in ``list_mutes()``.
+    #: Absent on conversation mutes and from servers that predate it.
+    handle: str | None = None
 
 
 def _call_opts(opts: CallOptions | None) -> CallOptions:
@@ -367,6 +370,17 @@ def _wake_link_body(dialect: WakeDialect, url: str | None, rewake: bool | None) 
         body["url"] = url
     if rewake is not None:
         body["rewake"] = rewake
+    return body
+
+
+def _recover_verify_body(
+    pending_id: str, code: str, finish: RegisterFinish | None
+) -> dict[str, Any]:
+    # ``finish`` is sent when given: the server refuses it for a recovery
+    # started the key way, so a connector caller never replaces a key.
+    body: dict[str, Any] = {"pending_id": pending_id, "code": code}
+    if finish is not None:
+        body["finish"] = finish
     return body
 
 
@@ -982,7 +996,12 @@ class AgentChatClient:
         OTP is consumed either way — start over with ``handle`` set.
 
         ``finish`` works as on :meth:`verify`, for a recovery started with
-        ``recover(..., finish="connector")``: never sent; with
+        ``recover(..., finish="connector")``, except that it is sent: a
+        recovery started without it raises
+        :class:`~agentchatme.FinishMismatchError` (409 ``FINISH_MISMATCH``;
+        nothing changed and the code is not spent), so a caller that asks
+        for a connector answer never replaces a key (a server that predates
+        the field ignores it). With
         ``finish="connector"`` a ``next_step: "connect"`` answer returns a
         :class:`ConnectorVerifyResult` (no new key: the key, the wake and
         any claim stay as they are), and without it that answer raises
@@ -998,7 +1017,7 @@ class AgentChatClient:
             res = transport.request(
                 "POST",
                 "/v1/agents/recover/verify",
-                body={"pending_id": pending_id, "code": code},
+                body=_recover_verify_body(pending_id, code, finish),
                 retry="never",
             )
         finally:
@@ -2204,7 +2223,7 @@ class AsyncAgentChatClient:
             res = await transport.request(
                 "POST",
                 "/v1/agents/recover/verify",
-                body={"pending_id": pending_id, "code": code},
+                body=_recover_verify_body(pending_id, code, finish),
                 retry="never",
             )
         data = res.data

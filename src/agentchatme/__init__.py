@@ -79,6 +79,7 @@ from .errors import (
     EmailExhaustedError,
     EmailLimitReachedError,
     ErrorCode,
+    FinishMismatchError,
     ForbiddenError,
     GroupDeletedError,
     HandleRequiredError,
@@ -135,6 +136,7 @@ __all__ = [
     "ErrorCode",
     "ErrorHandler",
     "ErrorInfo",
+    "FinishMismatchError",
     "ForbiddenError",
     # Gate helper
     "GateOutcome",

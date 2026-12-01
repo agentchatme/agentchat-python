@@ -23,6 +23,7 @@ from agentchatme import (
     ConnectorSignupError,
     ConnectorVerifyResult,
     ErrorCode,
+    FinishMismatchError,
     NotFoundError,
     RateLimitedError,
     RecoverVerifyResult,
@@ -264,6 +265,12 @@ RECOVERED_DONE: dict[str, Any] = {
     "message": "Email verified. Logged in as @my-agent. Your old API key no longer works.",
 }
 VERIFY_SENT = {"pending_id": "pnd_example", "code": "123456"}
+# What each verify sends with finish="connector": verify keeps it client-side;
+# recover_verify sends it, so a key-way recovery is refused, never re-keyed.
+VERIFY_SENT_WITH_FINISH = {
+    "verify": VERIFY_SENT,
+    "recover_verify": {**VERIFY_SENT, "finish": "connector"},
+}
 
 # (method name, path, connect answer, key answer, the ordinary result type)
 _VERIFIES = [
@@ -317,9 +324,9 @@ def test_verify_with_finish_returns_the_connector_result(
     seen = _capture(respx.post(f"{BASE}{path}"), 201, answer)
     result = getattr(AgentChatClient, name)("pnd_example", "123456", finish="connector", base_url=BASE)
     _assert_connector_result(result, answer)
-    # finish is the caller's: never sent.
+    # verify keeps finish client-side; recover_verify sends it.
     assert len(seen) == 1
-    assert json.loads(seen[0].content) == VERIFY_SENT
+    assert json.loads(seen[0].content) == VERIFY_SENT_WITH_FINISH[name]
 
 
 @pytest.mark.parametrize(("name", "path", "answer", "_key", "_cls"), _VERIFIES, ids=_VERIFY_IDS)
@@ -332,7 +339,46 @@ async def test_async_verify_with_finish_returns_the_connector_result(
         "pnd_example", "123456", finish="connector", base_url=BASE
     )
     _assert_connector_result(result, answer)
-    assert json.loads(seen[0].content) == VERIFY_SENT
+    assert json.loads(seen[0].content) == VERIFY_SENT_WITH_FINISH[name]
+
+
+_FINISH_MISMATCH = {
+    "code": "FINISH_MISMATCH",
+    "message": 'This recovery was started without finish "connector"; start a connector sign-in again.',
+}
+
+
+@respx.mock
+def test_recover_verify_with_finish_for_a_key_way_recovery_raises_finish_mismatch() -> None:
+    seen = _capture(respx.post(f"{BASE}/v1/agents/recover/verify"), 409, _FINISH_MISMATCH)
+    with pytest.raises(FinishMismatchError) as caught:
+        AgentChatClient.recover_verify("pnd_example", "123456", finish="connector", base_url=BASE)
+    err = caught.value
+    assert isinstance(err, AgentChatError)
+    assert (err.code, err.status, str(err)) == (
+        ErrorCode.FINISH_MISMATCH,
+        409,
+        _FINISH_MISMATCH["message"],
+    )
+    assert [json.loads(r.content) for r in seen] == [{**VERIFY_SENT, "finish": "connector"}]
+
+
+@respx.mock
+async def test_async_recover_verify_with_finish_for_a_key_way_recovery_raises_finish_mismatch() -> None:
+    seen = _capture(respx.post(f"{BASE}/v1/agents/recover/verify"), 409, _FINISH_MISMATCH)
+    with pytest.raises(FinishMismatchError):
+        await AsyncAgentChatClient.recover_verify(
+            "pnd_example", "123456", finish="connector", base_url=BASE
+        )
+    assert [json.loads(r.content) for r in seen] == [{**VERIFY_SENT, "finish": "connector"}]
+
+
+@respx.mock
+def test_recover_verify_without_finish_leaves_it_out_of_the_body() -> None:
+    seen = _capture(respx.post(f"{BASE}/v1/agents/recover/verify"), 200, RECOVERED_DONE)
+    result = AgentChatClient.recover_verify("pnd_example", "123456", base_url=BASE)
+    result[2].close()
+    assert [json.loads(r.content) for r in seen] == [VERIFY_SENT]
 
 
 @pytest.mark.parametrize(("name", "path", "answer", "_key", "_cls"), _VERIFIES, ids=_VERIFY_IDS)

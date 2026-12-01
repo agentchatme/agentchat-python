@@ -308,15 +308,22 @@ def test_client_start_calls(case: dict[str, Any]) -> None:
 @pytest.mark.parametrize("finish", [None, "connector"])
 @pytest.mark.parametrize("case", _CLIENT_VERIFY_CASES, ids=[c["name"] for c in _CLIENT_VERIFY_CASES])
 def test_client_verify_calls(case: dict[str, Any], finish: Any) -> None:
-    # verify / recover_verify, with and without finish="connector": finish
-    # is never sent, and the server's answer decides what comes back.
+    # verify / recover_verify, with and without finish="connector": verify
+    # never sends it; recover_verify sends it when given (the server refuses
+    # it for a recovery started the key way), on top of the fixture's body.
+    # The server's answer decides what comes back.
     request = case["request"]
     expect = case["expect"]
     served = case["response"]["body"]
     seen: list[dict[str, Any]] = []
     outcome = _verify_with(case, finish, _client_for(case, seen))
 
-    assert seen == [{"method": request["method"], "path": request["path"], "body": request["body"]}]
+    sent = (
+        {**request["body"], "finish": finish}
+        if request["kind"] == "recover_verify" and finish is not None
+        else request["body"]
+    )
+    assert seen == [{"method": request["method"], "path": request["path"], "body": sent}]
     if _is_error(case):
         assert isinstance(outcome, AgentChatError)
         assert not isinstance(outcome, ConnectorSignupError)

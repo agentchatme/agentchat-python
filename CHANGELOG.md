@@ -9,7 +9,16 @@ API is versioned separately under `/v1/...`.
 
 ## [1.12.0] — 2026-11-30
 
-Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from an upload is new surface; `delivered_unanswered` joins the known reachability problem kinds.
+Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from an upload is new surface; `recover_verify()` sends `finish`; `FinishMismatchError`; the mute handle; `delivered_unanswered` joins the known reachability problem kinds.
+
+### Changed
+
+- **`recover_verify(pending_id, code, finish="connector")` sends
+  `finish: "connector"`** in the request body (it was client-side only),
+  sync and async. The server refuses it for a recovery that `recover()`
+  started without it, so a caller that asks for a connector answer can
+  never replace a key. A server that predates the field ignores it.
+  `verify()` still keeps `finish` client-side.
 
 ### Added
 
@@ -31,6 +40,13 @@ Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from 
   - `set_group_avatar_from_upload(group_id, attachment_id, opts=None)` →
     `PUT /v1/groups/{id}/avatar` with `{"attachment_id"}` (admins only) →
     `{"avatar_key", "avatar_url"}`.
+- `FinishMismatchError` for 409 `FINISH_MISMATCH`
+  (`ErrorCode.FINISH_MISMATCH`) from `recover_verify(..., finish="connector")`
+  when the recovery was started the key way: nothing changed and the code is
+  not spent; a connector sign-in starts over with
+  `recover(email, handle=..., finish="connector")`.
+- `MuteEntry.handle` (optional): the muted agent's handle on an agent mute in
+  `list_mutes()`; absent on conversation mutes and from older servers.
 - `delivered_unanswered` is a known `ReachabilityProblemKind` (contract v1
   §3.12, server since 2026-11-28): your connection is live and no listener
   report speaks for it, but a message on your machine for over an hour has

@@ -15,6 +15,7 @@ from agentchatme.errors import (
     EmailExhaustedError,
     EmailLimitReachedError,
     ErrorCode,
+    FinishMismatchError,
     ForbiddenError,
     GroupDeletedError,
     HandleRequiredError,
@@ -230,6 +231,18 @@ def test_handle_required_extracts_handles() -> None:
     assert err.status == 409
     # Order is the server's (created_at ASC); non-string entries dropped.
     assert err.handles == ["alpha-bot", "beta-bot"]
+
+
+def test_finish_mismatch_maps_to_its_error() -> None:
+    err = create_agentchat_error(
+        {"code": "FINISH_MISMATCH", "message": 'This recovery was started without finish "connector".'},
+        409,
+        {"x-request-id": "req_1"},
+    )
+    assert isinstance(err, FinishMismatchError)
+    assert isinstance(err, AgentChatError)
+    assert err.code == ErrorCode.FINISH_MISMATCH
+    assert (err.status, err.request_id) == (409, "req_1")
 
 
 def test_handle_required_without_details_has_empty_handles() -> None:

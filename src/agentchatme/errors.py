@@ -50,6 +50,10 @@ class ErrorCode:
     # 409 from ``POST /v1/agents/recover/verify`` when the email backs more
     # than one agent and recovery was started without a ``handle``.
     HANDLE_REQUIRED = "HANDLE_REQUIRED"
+    # 409 from ``POST /v1/agents/recover/verify`` with ``finish: "connector"``
+    # for a recovery started without it (the key way): refused rather than
+    # replacing the key; the code is not spent.
+    FINISH_MISMATCH = "FINISH_MISMATCH"
     # The sign-up code (register, recover, rotate key). Since the sign-up
     # flow contract the answer also says the next step
     # (``agentchatme.integration.account.flow_of``).
@@ -470,6 +474,19 @@ class OtpAttemptsExhaustedError(AgentChatError):
     """
 
 
+class FinishMismatchError(AgentChatError):
+    """Raised on HTTP 409 FINISH_MISMATCH from ``POST /v1/agents/recover/verify``.
+
+    :meth:`~agentchatme.AgentChatClient.recover_verify` was called with
+    ``finish="connector"`` for a recovery that
+    :meth:`~agentchatme.AgentChatClient.recover` started without it (the key
+    way). The server refused rather than replace the key: nothing changed,
+    and the code is not spent. A connector sign-in starts over with
+    ``recover(email, handle=..., finish="connector")``; only a caller that
+    wants a new key verifies the same code without ``finish``.
+    """
+
+
 class HandleRequiredError(AgentChatError):
     """Raised on HTTP 409 HANDLE_REQUIRED from ``POST /v1/agents/recover/verify``.
 
@@ -624,6 +641,8 @@ def create_agentchat_error(
         return EmailExhaustedError(body, status, request_id)
     if code == ErrorCode.HANDLE_REQUIRED:
         return HandleRequiredError(body, status, request_id)
+    if code == ErrorCode.FINISH_MISMATCH:
+        return FinishMismatchError(body, status, request_id)
     if code == ErrorCode.OTP_ATTEMPTS_EXHAUSTED:
         return OtpAttemptsExhaustedError(body, status, request_id)
     if code == ErrorCode.ALREADY_CLAIMED:
