@@ -2644,6 +2644,59 @@
         "headers": {},
         "status": 200
       }
+    },
+    {
+      "expect": {
+        "action": "stop",
+        "code": "FINISH_MISMATCH",
+        "flow": {
+          "attempts": 0,
+          "code_length": 6,
+          "expires_at": "2026-11-17T09:10:00.000Z",
+          "expires_in_s": 580,
+          "flow": "recover",
+          "max_attempts": 5,
+          "next_step": "recover",
+          "pending_id": "pnd_example0pending01",
+          "resend_after_s": 40,
+          "status": "pending",
+          "version": 1
+        },
+        "message": "That code belongs to a recovery that replaces the API key, so it was not checked and nothing was changed. To sign in through a connector instead, request a new code with `finish: \"connector\"`."
+      },
+      "name": "recover-verify-finish-mismatch",
+      "note": "POST /v1/agents/recover/verify with finish: \"connector\" (a caller that takes no key, such as the hosted tools) on a recovery started without it, one that replaces the key: refused before anything is counted or the code is checked. Nothing changed; the code is not spent and stays pending (its fields stay, attempts the wrong codes before). next_step the start step, no param, no wait: stop and show message (a connector sign-in is a new recovery with finish \"connector\"). Built from the pending record alone, so a decoy answers alike.",
+      "request": {
+        "body": {
+          "code": "123456",
+          "finish": "connector",
+          "pending_id": "pnd_example0pending01"
+        },
+        "kind": "recover_verify",
+        "method": "POST",
+        "path": "/v1/agents/recover/verify"
+      },
+      "response": {
+        "body": {
+          "code": "FINISH_MISMATCH",
+          "details": {
+            "attempts": 0,
+            "code_length": 6,
+            "expires_at": "2026-11-17T09:10:00.000Z",
+            "expires_in_s": 580,
+            "flow": "recover",
+            "max_attempts": 5,
+            "next_step": "recover",
+            "pending_id": "pnd_example0pending01",
+            "resend_after_s": 40,
+            "status": "pending",
+            "version": 1
+          },
+          "message": "That code belongs to a recovery that replaces the API key, so it was not checked and nothing was changed. To sign in through a connector instead, request a new code with `finish: \"connector\"`."
+        },
+        "headers": {},
+        "status": 409
+      }
     }
   ],
   "start_steps": {

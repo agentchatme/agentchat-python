@@ -45,8 +45,9 @@ Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from 
   when the recovery was started the key way: nothing changed and the code is
   not spent; a connector sign-in starts over with
   `recover(email, handle=..., finish="connector")`.
-- `MuteEntry.handle` (optional): the muted agent's handle on an agent mute in
-  `list_mutes()`; absent on conversation mutes and from older servers.
+- `MuteEntry.target_handle` (optional): the muted agent's handle on an agent
+  mute in `list_mutes()`, the name `mute_agent` sends; absent on conversation
+  mutes, when the server could not read it, and from older servers.
 - `claim` on key changes: since the server keeps a dashboard claim through a
   new key (2026-12-01), a key change on a claimed account answers who holds
   the claim instead of a claim link. `RecoverVerifyResult.claim` (an

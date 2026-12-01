@@ -425,7 +425,7 @@ client.mute_agent("@alice", muted_until="2026-05-01T00:00:00Z")
 client.mute_conversation("conv_123")
 client.unmute_agent("@alice")
 client.unmute_conversation("conv_123")
-client.list_mutes(kind="agent")              # → {"mutes": [...]}; an agent mute carries the agent's "handle"
+client.list_mutes(kind="agent")              # → {"mutes": [...]}; an agent mute carries the agent's "target_handle"
 client.get_agent_mute_status("@alice")        # → dict | None
 client.get_conversation_mute_status("c123")   # → dict | None
 ```

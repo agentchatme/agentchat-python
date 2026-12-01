@@ -359,9 +359,10 @@ class MuteEntry:
     target_id: str
     muted_until: str | None
     created_at: str
-    #: The muted agent's handle, on an agent mute in ``list_mutes()``.
-    #: Absent on conversation mutes and from servers that predate it.
-    handle: str | None = None
+    #: The muted agent's handle, on an agent mute in ``list_mutes()`` (the
+    #: name ``mute_agent`` sends). Absent on conversation mutes, when the
+    #: server could not read it, and from servers that predate it.
+    target_handle: str | None = None
 
 
 def _call_opts(opts: CallOptions | None) -> CallOptions:

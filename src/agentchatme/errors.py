@@ -480,8 +480,11 @@ class FinishMismatchError(AgentChatError):
     :meth:`~agentchatme.AgentChatClient.recover_verify` was called with
     ``finish="connector"`` for a recovery that
     :meth:`~agentchatme.AgentChatClient.recover` started without it (the key
-    way). The server refused rather than replace the key: nothing changed,
-    and the code is not spent. A connector sign-in starts over with
+    way). The server refused before checking the code: nothing changed, and
+    the code is not spent. ``details`` carries the flow (``next_step:
+    "recover"``, ``status: "pending"``, the pending code's fields;
+    ``integration.account.flow_of(err)`` reads it), and the message says
+    what to do: show it as is. A connector sign-in starts over with
     ``recover(email, handle=..., finish="connector")``; only a caller that
     wants a new key verifies the same code without ``finish``.
     """
