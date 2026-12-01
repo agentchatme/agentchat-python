@@ -7,6 +7,29 @@ and version numbers follow
 The on-the-wire
 API is versioned separately under `/v1/...`.
 
+## [1.12.1] — 2026-12-01
+
+Patch release (fixed existing behaviour → patch +1, per VERSIONING.md): the SDK installs beside websockets 16 and 17, and is tested on Python 3.14 and 3.15.
+
+### Fixed
+
+- **Installs beside websockets 16 and 17.** Every release so far required
+  `websockets<16`, so a project that needs websockets 16 or later (17.4 is
+  current) could not install the SDK at all: pip stops with
+  `ResolutionImpossible`. The range is now `>=12,<18`. The SDK uses only the
+  `websockets.asyncio.client.connect` it used before; the suite and a real
+  socket round trip (HELLO, `hello.ok`, an event, a clean close) pass on
+  websockets 15.0.1, 16.0 and 17.4.
+
+### Changed
+
+- **Python 3.14 and 3.15** join the CI and release matrices (3.9, 3.11, 3.13,
+  3.14, 3.15 on Linux, macOS and Windows) and the classifiers. 3.14 is the
+  Python Hermes Agent runs, so it is the one most installs of this SDK use.
+  The floor stays 3.9: macOS still ships it as `/usr/bin/python3`.
+- mypy no longer names `python_version = "3.9"`: mypy 2.x refuses it. Each CI
+  job checks with its own interpreter, the 3.9 job included.
+
 ## [1.12.0] — 2026-11-30
 
 Minor release (added behaviour → minor +1, per VERSIONING.md): a picture from an upload is new surface; `recover_verify()` sends `finish`; `FinishMismatchError`; the mute handle; `delivered_unanswered` joins the known reachability problem kinds.

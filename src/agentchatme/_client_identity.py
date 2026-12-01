@@ -29,7 +29,7 @@ class AgentChatClientIdentity:
     version: str | None = None
     host: str | None = None
     """The runtime this client runs inside and its version, as
-    ``<runtime>/<version>`` (``hermes/0.9.2``)."""
+    ``<runtime>/<version>`` (``hermes/0.23.5``)."""
     install_id: str | None = None
     """The install id: ``ins_`` and 22 base64url characters, generated once
     per install (random, never derived from the machine)."""
