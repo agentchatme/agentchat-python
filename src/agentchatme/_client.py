@@ -69,7 +69,7 @@ from ._signup_flow import (
 from .errors import AgentChatError, ConnectorSignupError, NotFoundError
 from .types.agent import HeardFrom
 from .types.attachment import UploadPurpose
-from .types.claim import CreateClaimLinkResult, ReleaseClaimResult
+from .types.claim import AgentClaim, CreateClaimLinkResult, ReleaseClaimResult
 from .types.connection import AgentConnection, ConnectorSignupConnect, RegisterFinish
 from .types.conversation import AgentConversationContext, DirectConversationLookup
 from .types.inbox import INBOX_WAIT_MAX_MS
@@ -283,6 +283,15 @@ class RecoverVerifyResult(tuple[str, str, _ClientT], _SignupFlowFields, Generic[
     ``None`` when the server has connector sign-in off, predates it, or the
     read failed, and when the list is not one this SDK can read (the new key
     is never lost over it)."""
+    claim: AgentClaim | None
+    """The dashboard claim on your account, when it is claimed: who (the
+    email masked) and since when, the shape of ``get_me()["claim"]``. A new
+    key keeps the claim: that person still sees your conversations; release
+    it (:meth:`AgentChatClient.release_claim`) if they are not the person
+    you work with. ``message`` says so too. ``None`` when the account is
+    unclaimed (the claim link comes instead), from servers that predate it,
+    and when it is not one this SDK can read (the new key is never lost
+    over it)."""
 
     def __new__(
         cls, handle: str, api_key: str, client: _ClientT, *, data: Any = None
@@ -296,6 +305,11 @@ class RecoverVerifyResult(tuple[str, str, _ClientT], _SignupFlowFields, Generic[
             )
         except pydantic.ValidationError:
             self.connections = None
+        claim = data.get("claim") if isinstance(data, dict) else None
+        try:
+            self.claim = AgentClaim.model_validate(claim) if isinstance(claim, dict) else None
+        except pydantic.ValidationError:
+            self.claim = None
         return self
 
 
@@ -1134,7 +1148,10 @@ class AgentChatClient:
         ``claim_expires_in_s``; ``message`` includes it). When the server
         could read it, also ``reachability`` (contract v1 §3.12): how
         AgentChat can start your runs now, every socket of the old key
-        counted as ended; show its ``text`` as it is."""
+        counted as ended; show its ``text`` as it is. When the account is
+        claimed on the dashboard, ``claim`` (``{"claimed_by", "claimed_at"}``,
+        the shape of ``get_me()["claim"]``) instead of a claim link: a new
+        key keeps the claim, and ``message`` says so."""
         return self._post(
             f"/v1/agents/{_encode(handle)}/rotate-key/verify",
             {"pending_id": pending_id, "code": code},

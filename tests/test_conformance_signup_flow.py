@@ -334,6 +334,10 @@ def test_client_verify_calls(case: dict[str, Any], finish: Any) -> None:
         assert isinstance(outcome, _DONE_RESULTS[request["kind"]])
         assert outcome[1] == served["api_key"]
         assert outcome.message == expect["message"]
+        if request["kind"] == "recover_verify":
+            # claim (a claimed account keeps it through a new key) as sent, or None.
+            claim = outcome.claim
+            assert (claim.model_dump() if claim is not None else None) == served.get("claim")
         _expect_flow(account.flow_of(outcome), expect["flow"])
         return
     assert expect["action"] == "connect", case["name"]
